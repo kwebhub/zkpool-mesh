@@ -16,10 +16,16 @@ chain: airdrop
 	@$(mesh_run) 'test -f /home/i/.config/solana/id.json || { echo "ERROR: solana/id.json missing"; exit 1; }; solana config set --url $(LOCAL_RPC); solana-keygen pubkey /home/i/.config/solana/id.json'
 	@echo "==> [chain 2/5] verifier: nargo compile → sunspot compile → setup → deploy"
 	@$(mesh_run) 'set -e; export PATH=/home/i/sunspot/go:$$PATH; \
+	  mkdir -p /home/i/cache; \
 	  cd /home/i/circuits/withdrawal && nargo compile && \
 	  sunspot compile target/withdrawal.json && \
 	  sunspot setup target/withdrawal.ccs && \
-	  cd target && rm -f withdrawal-keypair.json && sunspot deploy withdrawal.vk && \
+	  cd target && \
+	  if [ -f withdrawal-keypair.json ]; then \
+	    OLD_VK=$$(solana-keygen pubkey withdrawal-keypair.json 2>/dev/null || true); \
+	    [ -n "$$OLD_VK" ] && echo "verifier $$OLD_VK" >> /home/i/cache/old-programs.txt; \
+	  fi; \
+	  rm -f withdrawal-keypair.json && sunspot deploy withdrawal.vk && \
 	  solana program deploy withdrawal.so --program-id withdrawal-keypair.json --use-rpc --max-sign-attempts 1000 --commitment confirmed --url $(LOCAL_RPC) > /home/i/.secrets/deploy-verifier.log 2>&1; \
 	  grep -A2 "12-word seed phrase" /home/i/.secrets/deploy-verifier.log | tail -1 | sed "s/^/verifier_buffer_seed: /" >> /home/i/.secrets/keys.md; \
 	  grep -E "Program Id:|Signature:" /home/i/.secrets/deploy-verifier.log'
@@ -32,7 +38,12 @@ chain: airdrop
 	  sed "s|^VERIFIER_PROGRAM_ID=.*|VERIFIER_PROGRAM_ID=$$NEW_VERIFIER|" /home/i/.env > /tmp/.env.new && cat /tmp/.env.new > /home/i/.env && rm -f /tmp/.env.new; \
 	  grep -E "^VERIFIER_PROGRAM_ID=" /home/i/.env'
 	@echo "==> [chain 4/5] zk_pool: sync id → build → deploy"
-	@$(mesh_run) 'set -eo pipefail; cd /home/i/onchain && rm -f target/deploy/zk_pool-keypair.json && \
+	@$(mesh_run) 'set -eo pipefail; mkdir -p /home/i/cache; cd /home/i/onchain && \
+	  if [ -f target/deploy/zk_pool-keypair.json ]; then \
+	    OLD_ZK=$$(solana-keygen pubkey target/deploy/zk_pool-keypair.json 2>/dev/null || true); \
+	    [ -n "$$OLD_ZK" ] && echo "zk_pool $$OLD_ZK" >> /home/i/cache/old-programs.txt; \
+	  fi; \
+	  rm -f target/deploy/zk_pool-keypair.json && \
 	  PT_VER=$$(grep -E "^SOLANA_PLATFORM_TOOLS_VERSION=" /home/i/.env | cut -d= -f2); \
 	  PT_VER=$${PT_VER:-$$(ls -1 /home/i/.cache/solana | head -1)}; \
 	  anchor build --no-idl --tools-version $$PT_VER 2>&1 | tail -3; \
@@ -56,7 +67,7 @@ chain: airdrop
 	@NEW_POOL=$$(grep -E "^Pool PDA:" cache/pool-init.log | awk '{print $$3}'); \
 	  [ -n "$$NEW_POOL" ] || { echo "ERROR: Pool PDA not found"; exit 1; }; \
 	  echo "   new POOL_ADDRESS=$$NEW_POOL"; \
-	  docker run --rm $(CHAIN_VOLUMES) -w /home/i $(BASE_IMAGE) bash -c "sed 's|^POOL_ADDRESS=.*|POOL_ADDRESS=$$NEW_POOL|' /home/i/.env > /tmp/.env.new && cat /tmp/.env.new > /home/i/.env && rm -f /tmp/.env.new && grep -E '^POOL_ADDRESS=' /home/i/.env"
+	  docker run --rm $(CHAIN_VOLUMES) -w /home/i $(BASE_IMAGE) bash -c "sed 's|^POOL_ADDRESS=.*|POOL_ADDRESS=$$NEW_POOL|' /home/i/.env > /tmp/.env.new && cat /tmp/.env.new > /tmp/.env.new2 && cat /tmp/.env.new2 > /home/i/.env && rm -f /tmp/.env.new /tmp/.env.new2 && grep -E '^POOL_ADDRESS=' /home/i/.env"
 	@$(MAKE) sync-ids
 	@echo "==> [chain] complete"
 
@@ -64,9 +75,9 @@ chain-close:
 	@echo "==> [chain] closing old programs from cache/old-programs.txt"
 	@mkdir -p cache && touch cache/old-programs.txt
 	@if [ ! -s cache/old-programs.txt ]; then echo "   (none)"; exit 0; fi
-	@while read -r kind path; do \
+	@while read -r kind pubkey; do \
 	  [ -z "$$kind" ] && continue; \
-	  echo "   closing $$kind $$path"; \
-	  $(mesh_run) "solana program close --program-id $$path --url $(LOCAL_RPC) --bypass-warning" || echo "   WARN: close failed for $$path"; \
+	  echo "   closing $$kind $$pubkey"; \
+	  $(mesh_run) "solana program close $$pubkey --url $(LOCAL_RPC) --bypass-warning" || echo "   WARN: close failed for $$pubkey"; \
 	done < cache/old-programs.txt
 	@: > cache/old-programs.txt

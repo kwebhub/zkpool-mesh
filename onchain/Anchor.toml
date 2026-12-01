@@ -5,7 +5,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-zk_pool = "D7TLUQ33qBv4CYzXjBMFsXPvyspZgQ3bSXnuY54bqcoJ"
+zk_pool = "7rkuGPqx55r4ij9Y7MtPVPH6FsgaNMrATfyrqXTK5KVJ"
 
 [provider]
 cluster = "localnet"

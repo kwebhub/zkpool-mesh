@@ -28,6 +28,7 @@ mesh_run := docker run --rm --network $(COMPOSE_NETWORK) -e GNARK_VERIFIER_BIN=/
 
 .PHONY: help boot build-images pin-versions up down migrations airdrop infra wipe chain chain-close \
         validate-spec sync sync-check check deps mesh services stack \
+        test-circuits test-rust test-onchain test-merkle test \
         e2e e2e-build e2e-split redeploy status logs verify sync-ids
 
 help:
@@ -61,6 +62,13 @@ help:
 	@echo "    make e2e           deposit → wait indexer → withdraw (1 note)"
 	@echo "    make e2e-split     split deposit (3 notes) → withdraw each"
 	@echo ""
+	@echo "  tests:"
+	@echo "    make test-circuits run nargo test across all Noir circuits"
+	@echo "    make test-rust     run cargo test for scripts/backend/prover"
+	@echo "    make test-onchain  run cargo test for onchain workspace"
+	@echo "    make test-merkle   run pnpm test for merkle service"
+	@echo "    make test          run test-circuits + test-rust + test-onchain"
+	@echo ""
 	@echo "  full:"
 	@echo "    make redeploy      wipe → boot → chain → infra → stack → e2e"
 	@echo "    make wipe          remove containers, volumes, images (cache/ preserved)"
@@ -74,6 +82,7 @@ boot:
 include infra/mk/infra.mk
 include infra/mk/chain.mk
 include infra/mk/stack.mk
+include infra/mk/test.mk
 include infra/mk/diag.mk
 
 redeploy: wipe boot infra chain stack e2e
