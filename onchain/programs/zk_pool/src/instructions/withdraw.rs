@@ -41,7 +41,8 @@
 //! ```
 //!
 //! i.e. PROOF FIRST, then PUBLIC WITNESS. The verifier computes:
-//! ```rust
+//!
+//! ```text
 //! let proof_len = instruction_data.len() - (12 + NR_INPUTS * 32);
 //! let proof_bytes = &instruction_data[..proof_len];
 //! let public_witness_bytes = &instruction_data[proof_len..];

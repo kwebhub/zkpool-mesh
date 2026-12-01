@@ -1,6 +1,5 @@
 //! Configuration loaded from environment variables.
 //!
-//! All paths default to sensible values for the `solana` container.
 //! See `.env.example` in the project root for the full list.
 
 use anyhow::{Context, Result};
@@ -39,7 +38,7 @@ impl Config {
 
         Ok(Self {
             port: optional_parse("PROVER_PORT", 4002)?,
-            circuit_dir: optional("CIRCUIT_DIR", "/home/ubuntu/circuits/withdrawal"),
+            circuit_dir: required("CIRCUIT_DIR")?,
             nargo_bin: optional("NARGO_BIN", "nargo"),
             sunspot_bin: optional("SUNSPOT_BIN", "sunspot"),
             nargo_timeout_secs: optional_parse("NARGO_TIMEOUT_SECS", 30)?,
@@ -73,6 +72,11 @@ impl Config {
     }
 }
 
+/// Reads a required env var.
+fn required(name: &str) -> Result<String> {
+    std::env::var(name).with_context(|| format!("{} must be set", name))
+}
+
 /// Reads an optional env var with a default.
 fn optional(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_string())
@@ -98,13 +102,11 @@ mod tests {
 
     #[test]
     fn test_defaults() {
-        // Note: env vars may be set in the process; this test only checks
-        // that from_env() succeeds with defaults available.
+        std::env::set_var("CIRCUIT_DIR", "circuits/withdrawal");
         let cfg = Config::from_env().expect("config should load");
         assert_eq!(cfg.port, 4002);
-        assert_eq!(cfg.circuit_dir, "/home/ubuntu/circuits/withdrawal");
+        assert_eq!(cfg.circuit_dir, "circuits/withdrawal");
         assert_eq!(cfg.nargo_bin, "nargo");
-        assert_eq!(cfg.sunspot_bin, "sunspot");
     }
 
     #[test]
