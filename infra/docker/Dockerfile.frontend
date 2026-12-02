@@ -4,6 +4,7 @@ USER i
 SHELL ["/bin/bash", "-c"]
 WORKDIR /home/i/web
 
+COPY --chown=i:i .env /home/i/.env
 COPY --chown=i:i web/ /home/i/web/
 RUN pnpm install --frozen-lockfile && pnpm build
 

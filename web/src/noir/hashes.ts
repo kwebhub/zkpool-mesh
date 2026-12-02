@@ -50,7 +50,7 @@ export async function computeHashes(
   });
   const [commitment, nullifierHash] = result.returnValue as [string, string];
   return {
-    commitment: commitment.slice(2),
-    nullifierHash: nullifierHash.slice(2),
+    commitment: commitment.slice(2).padStart(64, "0"),
+    nullifierHash: nullifierHash.slice(2).padStart(64, "0"),
   };
 }

@@ -19,10 +19,11 @@ import {
   createTransactionMessage,
   setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
-  appendTransactionMessageInstruction,
+  appendTransactionMessageInstructions,
   compileTransaction,
   getBase64EncodedWireTransaction,
   address,
+  type Instruction,
 } from "@solana/kit";
 import { getWithdrawInstructionAsync } from "../client";
 import { useWalletStore } from "../stores/wallet";
@@ -30,11 +31,14 @@ import { makeNoopSigner } from "../wallet/kitSigner";
 import { parseNote } from "../withdraw/parseNote";
 import { buildWitness, type WithdrawWitness } from "../withdraw/buildWitness";
 import { hexToBytes } from "../withdraw/reduce";
-
-const RPC_URL = "https://api.devnet.solana.com";
-
-/** Groth16 proof length after Stage 15.4 (was 324). */
-const PROOF_LEN = 388;
+import {
+  COMPUTE_BUDGET_PROGRAM_ID,
+  PROOF_LEN,
+  RPC_URL,
+  VERIFIER_PROGRAM_ID,
+  WITHDRAW_COMPUTE_UNIT_LIMIT,
+  ZK_POOL_PROGRAM_ID,
+} from "../constants";
 
 export interface WithdrawResult {
   signature: string;
@@ -77,26 +81,39 @@ export function useWithdraw() {
         throw new Error(`unexpected proof length: ${proofBytes.length}, expected ${PROOF_LEN}`);
       }
 
-      // 4. Build the on-chain withdraw instruction.
+      // 4. Build the on-chain withdraw instruction + ComputeBudget limit.
       const recipientAddr = address(recipientBase58);
-      const ix = await getWithdrawInstructionAsync({
-        payer: makeNoopSigner(walletAddr),
-        to: recipientAddr,
-        proof: proofBytes,
-        nullifierHash: hexToBytes(witness.nullifierHash),
-        root: hexToBytes(witness.root),
-        recipient: recipientAddr,
-        amount: BigInt(witness.amount),
-        recipientBinding: hexToBytes(witness.recipientBinding),
-        totalAmount: BigInt(witness.totalAmount),
-      });
+      const ix = await getWithdrawInstructionAsync(
+        {
+          payer: makeNoopSigner(walletAddr),
+          to: recipientAddr,
+          verifierProgram: VERIFIER_PROGRAM_ID,
+          proof: proofBytes,
+          nullifierHash: hexToBytes(witness.nullifierHash),
+          root: hexToBytes(witness.root),
+          recipient: recipientAddr,
+          amount: BigInt(witness.amount),
+          recipientBinding: hexToBytes(witness.recipientBinding),
+          totalAmount: BigInt(witness.totalAmount),
+        },
+        { programAddress: ZK_POOL_PROGRAM_ID },
+      );
+
+      const cbData = new Uint8Array(5);
+      cbData[0] = 2; // SetComputeUnitLimit
+      new DataView(cbData.buffer).setUint32(1, WITHDRAW_COMPUTE_UNIT_LIMIT, true);
+      const computeBudgetIx: Instruction = {
+        programAddress: COMPUTE_BUDGET_PROGRAM_ID,
+        accounts: [],
+        data: cbData,
+      };
 
       // 5. Fetch blockhash and build the transaction message.
       const rpc = createSolanaRpc(RPC_URL);
       const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
 
-      const message = appendTransactionMessageInstruction(
-        ix,
+      const message = appendTransactionMessageInstructions(
+        [computeBudgetIx, ix],
         setTransactionMessageLifetimeUsingBlockhash(
           latestBlockhash,
           setTransactionMessageFeePayer(walletAddr, createTransactionMessage({ version: 0 })),

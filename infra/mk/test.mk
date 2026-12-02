@@ -14,5 +14,9 @@ test-merkle:
 	@echo "==> [test] merkle service"
 	@docker run --rm -v $(CURDIR)/services/merkle:/home/i/services/merkle -v $(CURDIR)/circuits:/home/i/circuits -w /home/i/services/merkle $(NODE_BASE_IMAGE) bash -c 'pnpm test'
 
+test-web:
+	@echo "==> [test] web playwright e2e"
+	@pnpm --dir web test:e2e
+
 test: test-circuits test-rust test-onchain
 	@echo "==> [test] all unit & circuit tests passed"

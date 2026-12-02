@@ -5,7 +5,7 @@
 
 use anchor_lang::prelude::*;
 
-declare_id!("ARwLHgtKXW9U3xePiej7Go9MhWXB1zYbvEG2cjnWpgk1");
+declare_id!("KtDmPwVTNNDpoDC6Pr9LL6QPShJfZD5qdgp7SjdfCqn");
 
 pub mod constants;
 pub mod encoding;

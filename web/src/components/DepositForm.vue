@@ -99,7 +99,7 @@
 import { computed, ref } from "vue";
 import { useDeposit } from "../composables/useDeposit";
 import { useWalletStore } from "../stores/wallet";
-import { LAMPORTS_PER_SOL, MIN_DEPOSIT_AMOUNT, SPLIT_COUNT } from "../constants";
+import { LAMPORTS_PER_SOL, MIN_DEPOSIT_AMOUNT, POOL_PDA, SPLIT_COUNT } from "../constants";
 
 const wallet = useWalletStore();
 const deposit = useDeposit();
@@ -188,7 +188,7 @@ async function copyNotes() {
     splits: n.splits,
     note_index: n.noteIndex,
     tx_signature: r.signature,
-    pool_pda: "B89Yhoecj9AKJEDXT49DfjbTJoqjovmcKgYmqdzQwBYf",
+    pool_pda: POOL_PDA,
   }));
 
   const payload = notesJson.length === 1 ? notesJson[0] : notesJson;

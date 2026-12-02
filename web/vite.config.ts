@@ -16,6 +16,8 @@ import wasm from "vite-plugin-wasm";
 // removed because the emitted chunk handles TLA natively.
 export default defineConfig({
   plugins: [vue(), wasm()],
+  envDir: "..",
+  envPrefix: ["VITE_", "PROGRAM_ID", "VERIFIER_PROGRAM_ID", "POOL_ADDRESS"],
   define: {
     "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV ?? "development"),
   },

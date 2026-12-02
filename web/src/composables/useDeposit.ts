@@ -26,9 +26,7 @@ import { getCommitments, postRootPreview } from "../api/client";
 import { generateNote, generateSplitNotes, type DepositNote } from "../deposit/generateNote";
 import { useWalletStore } from "../stores/wallet";
 import { makeNoopSigner } from "../wallet/kitSigner";
-import { SPLIT_COUNT } from "../constants";
-
-const RPC_URL = "https://api.devnet.solana.com";
+import { RPC_URL, SPLIT_COUNT, ZK_POOL_PROGRAM_ID } from "../constants";
 
 export interface DepositResult {
   signature: string;
@@ -67,12 +65,15 @@ export function useDeposit() {
       const { root: newRoot } = await postRootPreview(commitmentHexes);
 
       // 3. Build the deposit instruction.
-      const ix = await getDepositInstructionAsync({
-        depositor: makeNoopSigner(walletAddr),
-        commitment: hexToBytes(note.commitment),
-        newRoot: hexToBytes(newRoot),
-        amount: amountLamports,
-      });
+      const ix = await getDepositInstructionAsync(
+        {
+          depositor: makeNoopSigner(walletAddr),
+          commitment: hexToBytes(note.commitment),
+          newRoot: hexToBytes(newRoot),
+          amount: amountLamports,
+        },
+        { programAddress: ZK_POOL_PROGRAM_ID },
+      );
 
       // 4-7. Send.
       const signature = await sendInstruction(walletAddr, provider, ix);
@@ -123,13 +124,16 @@ export function useDeposit() {
       const total = amountsLamports.reduce((a, b) => a + b, 0n);
 
       // 5. Build the deposit_split instruction.
-      const ix = await getDepositSplitInstructionAsync({
-        depositor: makeNoopSigner(walletAddr),
-        commitments: notes.map((n) => hexToBytes(n.commitment)),
-        newRoots: newRoots.map((r) => hexToBytes(r)),
-        amounts: amountsLamports,
-        totalAmount: total,
-      });
+      const ix = await getDepositSplitInstructionAsync(
+        {
+          depositor: makeNoopSigner(walletAddr),
+          commitments: notes.map((n) => hexToBytes(n.commitment)),
+          newRoots: newRoots.map((r) => hexToBytes(r)),
+          amounts: amountsLamports,
+          totalAmount: total,
+        },
+        { programAddress: ZK_POOL_PROGRAM_ID },
+      );
 
       // 6-7. Send.
       const signature = await sendInstruction(walletAddr, provider, ix);

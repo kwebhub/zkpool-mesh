@@ -44,6 +44,6 @@ export async function poseidon2Hash(left: string, right: string): Promise<string
     left: "0x" + left,
     right: "0x" + right,
   });
-  // returnValue is a 0x-prefixed hex string; strip the prefix.
-  return (result.returnValue as string).slice(2);
+  // returnValue is a 0x-prefixed hex string; strip prefix and pad to 32 bytes (64 hex chars).
+  return (result.returnValue as string).slice(2).padStart(64, "0");
 }

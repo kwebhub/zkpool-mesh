@@ -28,7 +28,7 @@ mesh_run := docker run --rm --network $(COMPOSE_NETWORK) -e GNARK_VERIFIER_BIN=/
 
 .PHONY: help boot build-images pin-versions up down migrations airdrop infra wipe chain chain-close \
         validate-spec sync sync-check check deps mesh services stack \
-        test-circuits test-rust test-onchain test-merkle test \
+        test-circuits test-rust test-onchain test-merkle test-web test \
         e2e e2e-build e2e-split redeploy status logs verify sync-ids
 
 help:
@@ -67,6 +67,7 @@ help:
 	@echo "    make test-rust     run cargo test for scripts/backend/prover"
 	@echo "    make test-onchain  run cargo test for onchain workspace"
 	@echo "    make test-merkle   run pnpm test for merkle service"
+	@echo "    make test-web      run playwright e2e tests for web frontend"
 	@echo "    make test          run test-circuits + test-rust + test-onchain"
 	@echo ""
 	@echo "  full:"
