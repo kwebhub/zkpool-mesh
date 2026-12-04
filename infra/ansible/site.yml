@@ -1,0 +1,7 @@
+---
+- name: Bootstrap K3s server on Ubuntu/Debian ARM or local test node
+  hosts: k3s_server
+  gather_facts: true
+  roles:
+    - role: base_os
+    - role: k3s

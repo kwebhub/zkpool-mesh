@@ -23,6 +23,11 @@ withdrawal.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
+│ API GATEWAY (Node.js zero-dependency) — :4000                    │
+│   zkpool-gateway (/api/health, /api/v1/*, rate-limit, CORS)      │
+└──────────────────────────────────────────────────────────────────┘
+              ↓ HTTP
+┌──────────────────────────────────────────────────────────────────┐
 │ FRONTEND (Vue 3 + Vite + Pinia + TS + Pug + SCSS) — :8080        │
 │   zkpool-web (nginx:alpine)                                      │
 └──────────────────────────────────────────────────────────────────┘
@@ -70,14 +75,16 @@ withdrawal.
 
 ## Build architecture (boot → cache → images)
 
-**Four images, four containers:**
+**Images and containers:**
 
 | Image | Dockerfile | Container | Services |
 |---|---|---|---|
 | `zkpool-base` | `Dockerfile.base` | `zkpool-mesh` | backend, anchor, circuits, scripts |
-| `zkpool-node-base` | `Dockerfile.node-base` | `zkpool-merkle` | merkle |
+| `zkpool-node-base` | `Dockerfile.node-base` | `zkpool-merkle` | merkle, gateway |
 | `zkpool-frontend` | `Dockerfile.frontend` | `zkpool-web` | frontend |
 | `zkpool-test` | `Dockerfile.test` | `zkpool-validator` | solana-test-validator |
+| `zkpool-iac` | `Dockerfile.iac` | ephemeral | OpenTofu, tflint, Ansible, ansible-lint |
+| `zkpool-k3s-node` | `Dockerfile.k3s-node` | `zkpool-k3s-node` | local systemd K3s test node |
 
 **Cache flow:**
 
@@ -197,12 +204,18 @@ zkpool-mesh/
 ├── onchain/          Anchor program `zk_pool` (Rust 1.89.0)
 ├── tests/            LiteSVM integration tests (Rust 1.98.1, standalone)
 ├── services/
+│   ├── gateway/      Node.js zero-dependency API Gateway (:4000) & contract tests
 │   ├── backend/      Rust + axum (indexer, DB, cache, HTTP API)
 │   ├── merkle/       Node.js + Fastify (Poseidon2 via noir_js)
 │   └── prover/       Rust + axum (nargo + sunspot pipeline)
 ├── web/              Vue 3 + TS + Pug + SCSS
 ├── scripts/          boot.sh, Rust CLIs (validate-spec, sync-circuits, e2e-*, pool-init)
-├── infra/            compose.yml, Dockerfiles, Prometheus, Grafana
+├── infra/
+│   ├── terraform/    OpenTofu OCI Always Free ARM (VM.Standard.A1.Flex, VCN, reserved IP)
+│   ├── ansible/      K3s bootstrap roles (base_os, k3s) & inventories
+│   ├── docker/       Dockerfiles & Nginx templates
+│   ├── mk/           Modular Makefiles (infra, chain, stack, test, diag, iac)
+│   └── compose.yml   Local Docker Compose stack
 ├── cache/            gitignored, filled by boot.sh (not removed by make wipe)
 ├── solana/           gitignored, wallet + CLI config
 ├── .secrets/         gitignored, deploy logs + keygen.log
@@ -234,6 +247,13 @@ zkpool-mesh/
 | `redeploy` | Full cycle |
 | `wipe` | Remove containers/volumes/images (`cache/` preserved) |
 | `status` / `logs` / `verify` | Diagnostics |
+| `test-contracts` | Run API Gateway contract & Merkle integration tests |
+| `test-web` | Run Playwright E2E frontend tests |
+| `iac-build` | Build `zkpool-iac` and `zkpool-k3s-node` images |
+| `iac-lint` | Run `tofu fmt`/`validate`, `tflint` and `ansible-lint` |
+| `iac-node-up` / `iac-node-down` | Start / stop local systemd K3s test node |
+| `iac-bootstrap-local` / `iac-verify` | Bootstrap K3s via Ansible and verify cluster |
+| `iac-plan` / `iac-apply` / `iac-bootstrap-oci` | Provision OCI Always Free ARM and bootstrap K3s |
 
 ## Documentation
 
