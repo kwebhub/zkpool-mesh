@@ -2,7 +2,7 @@
 
 > **Demo / educational project.** Not production software. Solana Devnet only.
 > ZK pool for SOL transfers with microservices, K3s, and DevSecOps — a reference
-> implementation for [zkpool-tutorial](https://github.com/kwebhub/zkpool-tutorial).
+> implementation for [zkpool-tutorial](https://github.com).
 
 A private pool for SOL transfers on Solana using ZK proofs (Groth16 on BN254).
 A user deposits SOL into a shared vault, receives a deposit note, and later
@@ -23,40 +23,34 @@ withdrawal.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
+│ FRONTEND (Vue 3 + Vite + Pinia + TS + Pug + SCSS) — :8080        │
+│   zkpool-web (nginx:alpine, proxies /api/* -> gateway:4000)      │
+└──────────────────────────────────────────────────────────────────┘
+↓ HTTP
+┌──────────────────────────────────────────────────────────────────┐
 │ API GATEWAY (Node.js zero-dependency) — :4000                    │
 │   zkpool-gateway (/api/health, /api/v1/*, rate-limit, CORS)      │
 └──────────────────────────────────────────────────────────────────┘
-              ↓ HTTP
-┌──────────────────────────────────────────────────────────────────┐
-│ FRONTEND (Vue 3 + Vite + Pinia + TS + Pug + SCSS) — :8080        │
-│   zkpool-web (nginx:alpine)                                      │
-└──────────────────────────────────────────────────────────────────┘
-              ↓ HTTP                    ↑ HTTP
-┌──────────────────────────────────────────────────────────────────┐
-│ BACKEND (Rust + axum) — :4001                                    │
-│   zkpool-mesh                                                    │
-│   /api/health  /api/commitments  /api/root  /api/proof           │
-│   /api/withdraw  /metrics                                        │
-└──────────────────────────────────────────────────────────────────┘
-       ↓                    ↓                    ↓
-┌──────────────┐   ┌──────────────┐   ┌──────────────────────┐
-│ POSTGRES 16  │   │ REDIS 7      │   │ MERKLE (Node.js)     │
-│  :5432       │   │  :6379       │   │  :4003               │
-│  zkpool-     │   │  zkpool-     │   │  zkpool-merkle       │
-│  postgres    │   │  redis       │   └──────────────────────┘
-└──────────────┘   └──────────────┘
-
-┌──────────────────────────────────────────────────────────────────┐
-│ PROVER (Rust + Sunspot) — :4002                                  │
-│   zkpool-mesh                                                    │
-└──────────────────────────────────────────────────────────────────┘
-
+↓ HTTP                    ↓ HTTP
+┌───────────────────────────────────┐ ┌────────────────────────────┐
+│ BACKEND (Rust + axum) — :4001     │ │ MERKLE (Node.js) — :4003   │
+│   zkpool-mesh                     │ │   zkpool-merkle            │
+│   /api/health  /api/commitments   │ │   Poseidon2 via noir_js    │
+│   /api/root    /api/proof         │ └────────────────────────────┘
+│   /api/withdraw  /metrics         │
+└───────────────────────────────────┘
+↓               ↓               ↓ HTTP
+┌──────────────┐ ┌──────────────┐ ┌────────────────────────────────┐
+│ POSTGRES 16  │ │ REDIS 7      │ │ PROVER (Rust + Sunspot) — :4002│
+│  :5432       │ │  :6379       │ │   zkpool-mesh                  │
+│  zkpool-     │ │  zkpool-     │ └────────────────────────────────┘
+│  postgres    │ │  redis       │
+└──────────────┘ └──────────────┘
 ┌──────────────────────────────────────────────────────────────────┐
 │ MONITORING                                                       │
 │ • Prometheus :9090   zkpool-prometheus                           │
 │ • Grafana    :3000   zkpool-grafana (admin/admin)                │
 └──────────────────────────────────────────────────────────────────┘
-
 ┌──────────────────────────────────────────────────────────────────┐
 │ SOLANA (local validator)                                         │
 │ • zkpool-validator — :8899 / :9900 (solana-test-validator)       │
@@ -80,7 +74,7 @@ withdrawal.
 | Image | Dockerfile | Container | Services |
 |---|---|---|---|
 | `zkpool-base` | `Dockerfile.base` | `zkpool-mesh` | backend, anchor, circuits, scripts |
-| `zkpool-node-base` | `Dockerfile.node-base` | `zkpool-merkle` | merkle, gateway |
+| `zkpool-node-base` | `Dockerfile.node-base` | `zkpool-merkle`, `zkpool-gateway` | merkle, gateway |
 | `zkpool-frontend` | `Dockerfile.frontend` | `zkpool-web` | frontend |
 | `zkpool-test` | `Dockerfile.test` | `zkpool-validator` | solana-test-validator |
 | `zkpool-iac` | `Dockerfile.iac` | ephemeral | OpenTofu, tflint, Ansible, ansible-lint |
@@ -88,41 +82,12 @@ withdrawal.
 
 **Cache flow:**
 
-1. boot_pnpm:
-- cache/pnpm/
-- Dockerfile.node-base
-- image: zkpool-node-base
-- container: zkpool-merkle
-
-2. boot_nginx:
-- cache/images/nginx_alpine.tar
-- Dockerfile.frontend (use zkpool-node-base)
-- image: zkpool-frontend
-- container: zkpool-web
-
-3. boot_solana_dev:
-- cache/solana-dev/node/
-- cache/solana-dev/bin/
-- cache/cargo-bin/
-- cache/anchor/anchor
-  3.1. boot_go - cache/go/
-  3.2. boot_sunspot - cache/sunspot/
-  3.3. boot_nargo - cache/nargo/
-- Dockerfile.test
-- image: zkpool-test
-- container: zkpool-validator
-- Dockerfile.base
-- image: zkpool-base (for backend, anchor, circuits, scripts)
-- container: zkpool-mesh
-
-4. boot_images - cache/images/*.tar - infra (compose)
-
-| Образ | Dockerfile | Контейнер | Службы |
-| --- | --- | --- | --- |
-| zkpool-base | Dockerfile.base | zkpool-mesh | backend, anchor, circuits, scripts |
-| zkpool-node-base | Dockerfile.node-base | zkpool-merkle | merkle |
-| zkpool-frontend | Dockerfile.frontend | zkpool-web | frontend |
-| zkpool-test | Dockerfile.test | zkpool-validator | solana-test-validator |
+1. `boot_pnpm` → `cache/pnpm/` → `Dockerfile.node-base` → `zkpool-node-base` (`zkpool-merkle`, `zkpool-gateway`)
+2. `boot_nginx` → `cache/images/nginx_alpine.tar` → `Dockerfile.frontend` → `zkpool-frontend` (`zkpool-web`)
+3. `boot_solana_dev` → `cache/solana-dev/`, `cache/cargo-bin/`, `cache/anchor/anchor`, `cache/go/`, `cache/sunspot/`, `cache/nargo/`:
+   - `Dockerfile.test` → `zkpool-test` (`zkpool-validator`)
+   - `Dockerfile.base` → `zkpool-base` (`zkpool-mesh`)
+4. `boot_images` → `cache/images/*.tar` → local Docker Compose stack (`postgres`, `redis`, `prometheus`, `grafana`)
 
 **`scripts/boot.sh`** — one-time cache warm-up:
 - Reads versions from `.env`: `ANCHOR_VERSION`, `NODE_VERSION`, `PNPM_VERSION`, `GO_VERSION`, `CARGO_DENY_VERSION` (empty → latest).
@@ -138,16 +103,17 @@ withdrawal.
 
 ### Prerequisites
 
-- Docker
+- Docker (with Compose v2)
 - Git
 - ~10 GB free disk space for `cache/` and Docker images
 
 ### First-time setup
 
 ```bash
-# 1. Clone
+# 1. Clone and configure env
 git clone git@github.com:kwebhub/zkpool-mesh.git
 cd zkpool-mesh
+cp .env.example .env
 
 # 2. Warm cache + create wallet
 make boot
@@ -155,7 +121,7 @@ make boot
 # 3. Build images
 make build-images
 
-# 4. Start infra (postgres, redis, validator)
+# 4. Start infra (postgres, redis, validator, monitoring)
 make up
 
 # 5. Apply DB migrations
@@ -164,61 +130,71 @@ make migrations
 # 6. Deploy on-chain: verifier + zk_pool + pool-init
 make chain
 
-# 7. Build + start services (backend, prover, merkle)
+# 7. Build + start services (gateway, backend, prover, merkle, frontend)
 make stack
 
 # 8. E2E: deposit → withdraw
 make e2e
-```
 
-### Daily use
+Daily use
 
-```bash
+bash
 make up       # start infra + services
 make status   # containers + health + Postgres/Redis counts
-make logs     # tail merkle/prover/backend/frontend logs
+make logs     # tail gateway/merkle/prover/backend/frontend logs
 make down     # stop all
+make reset    # clean re-deploy of contracts & DB state on running stack
 make wipe     # remove containers, volumes, images (cache/ preserved)
+Используйте код с осторожностью.
+
+Full cycle & tests
+
+bash
+make redeploy        # wipe → boot → chain → infra → stack → e2e
+make e2e             # deposit (1 note) → withdraw
+make e2e-split       # split deposit (3 notes) → withdraw each
+make test-contracts  # API Gateway contract & Merkle integration tests
+make test-web        # Playwright E2E frontend tests
+Используйте код с осторожностью.
+Logs are saved to /tmp/e2e-deposit.log, /tmp/e2e-withdraw.log, /tmp/e2e-split.log.
+
+Infrastructure as Code (OCI ARM + K3s)
+
+bash
+make iac-build           # build zkpool-iac and zkpool-k3s-node images
+make iac-lint            # tofu fmt/validate, tflint and ansible-lint
+make iac-node-up         # start local systemd K3s test node
+make iac-bootstrap-local # bootstrap K3s via Ansible on local test node
+make iac-verify          # verify K3s node, system pods & .secrets/k3s.yaml
+make iac-node-down       # remove local K3s test node
+Используйте код с осторожностью.
 ```
-
-### Full cycle
-
-```bash
-make redeploy   # wipe → boot → chain → infra → stack → e2e
-```
-
-### E2E variants
-
-```bash
-make e2e         # deposit (1 note) → withdraw
-make e2e-split   # split deposit (3 notes) → withdraw each
-```
-
-Logs are saved to `/tmp/e2e-deposit.log`, `/tmp/e2e-withdraw.log`, `/tmp/e2e-split.log`.
 
 ## Repository layout
 
 ```
 zkpool-mesh/
 ├── circuits/         Noir circuits (poseidon, hash2, hashes, withdrawal)
-├── onchain/          Anchor program `zk_pool` (Rust 1.89.0)
+├── onchain/          Anchor program zk_pool (Rust 1.89.0)
 ├── tests/            LiteSVM integration tests (Rust 1.98.1, standalone)
 ├── services/
 │   ├── gateway/      Node.js zero-dependency API Gateway (:4000) & contract tests
 │   ├── backend/      Rust + axum (indexer, DB, cache, HTTP API)
 │   ├── merkle/       Node.js + Fastify (Poseidon2 via noir_js)
 │   └── prover/       Rust + axum (nargo + sunspot pipeline)
-├── web/              Vue 3 + TS + Pug + SCSS
+├── web/              Vue 3 + TS + Pug + SCSS + Playwright E2E tests
 ├── scripts/          boot.sh, Rust CLIs (validate-spec, sync-circuits, e2e-*, pool-init)
 ├── infra/
 │   ├── terraform/    OpenTofu OCI Always Free ARM (VM.Standard.A1.Flex, VCN, reserved IP)
 │   ├── ansible/      K3s bootstrap roles (base_os, k3s) & inventories
 │   ├── docker/       Dockerfiles & Nginx templates
 │   ├── mk/           Modular Makefiles (infra, chain, stack, test, diag, iac)
+│   ├── grafana/      Grafana dashboards & provisioning
+│   ├── prometheus.yml Prometheus scrape targets
 │   └── compose.yml   Local Docker Compose stack
 ├── cache/            gitignored, filled by boot.sh (not removed by make wipe)
 ├── solana/           gitignored, wallet + CLI config
-├── .secrets/         gitignored, deploy logs + keygen.log
+├── .secrets/         gitignored, deploy logs, keygen.log, k3s.yaml
 ├── .checkpoints/     gitignored, SHA-256 manifests per stage
 └── .github/          Workflows, issue templates, dependabot
 ```
@@ -238,12 +214,13 @@ zkpool-mesh/
 | `validate-spec` | Validate `circuits/withdrawal/spec.json` |
 | `sync` / `sync-check` | Copy ACIR to merkle/web / check only |
 | `check` | Verify `.ccs`/`.pk` exist (from `make chain`) |
-| `deps` | `pnpm install` in merkle and frontend |
+| `deps` | `pnpm install` in merkle, web and gateway |
 | `mesh` | `cargo build` backend/prover + `pnpm build` web |
 | `e2e-build` | Build e2e binaries |
-| `services` | Restart merkle/backend/prover + health checks |
+| `services` | Restart gateway/merkle/backend/prover + health checks |
 | `stack` | `validate-spec` + `sync` + `check` + `deps` + `mesh` + `e2e-build` + `services` |
 | `e2e` / `e2e-split` | Deposit → withdraw (1 note / 3 notes) |
+| `reset` | Clean re-deploy of contracts & DB state on running stack |
 | `redeploy` | Full cycle |
 | `wipe` | Remove containers/volumes/images (`cache/` preserved) |
 | `status` / `logs` / `verify` | Diagnostics |
