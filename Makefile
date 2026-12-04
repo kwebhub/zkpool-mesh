@@ -29,6 +29,7 @@ mesh_run := docker run --rm --network $(COMPOSE_NETWORK) -e GNARK_VERIFIER_BIN=/
 .PHONY: help boot build-images pin-versions up down migrations airdrop infra wipe reset chain chain-close \
         validate-spec sync sync-check check deps mesh services stack \
         test-circuits test-rust test-onchain test-merkle test-contracts test-web test \
+        iac-build iac-lint-tf iac-lint-ansible iac-lint iac-node-up iac-node-down iac-bootstrap-local iac-bootstrap-oci iac-verify \
         e2e e2e-build e2e-split redeploy status logs verify sync-ids
 
 help:
@@ -63,6 +64,14 @@ help:
 	@echo "    make e2e           deposit → wait indexer → withdraw (1 note)"
 	@echo "    make e2e-split     split deposit (3 notes) → withdraw each"
 	@echo ""
+	@echo "  zone 5 (IaC — Terraform & Ansible):"
+	@echo "    make iac-build           build zkpool-iac and zkpool-k3s-node images"
+	@echo "    make iac-lint            run tofu fmt/validate, tflint & ansible-lint"
+	@echo "    make iac-node-up         start local systemd K3s test node"
+	@echo "    make iac-bootstrap-local bootstrap K3s on local test node via Ansible"
+	@echo "    make iac-verify          verify K3s node, pods & .secrets/k3s.yaml"
+	@echo "    make iac-node-down       remove local K3s test node"
+	@echo ""
 	@echo "  tests:"
 	@echo "    make test-circuits run nargo test across all Noir circuits"
 	@echo "    make test-rust     run cargo test for scripts/backend/prover"
@@ -87,6 +96,7 @@ include infra/mk/chain.mk
 include infra/mk/stack.mk
 include infra/mk/test.mk
 include infra/mk/diag.mk
+include infra/mk/iac.mk
 
 reset:
 	@$(COMPOSE) down -v --remove-orphans

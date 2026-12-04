@@ -1,0 +1,23 @@
+---
+k3s_version: "v1.31.4+k3s1"
+k3s_install_script_host: "get.k3s.io"
+k3s_kubeconfig_mode: "0644"
+k3s_snapshotter: "overlayfs"
+k3s_disable_components:
+  - traefik
+k3s_extra_server_args: "--write-kubeconfig-mode {{ k3s_kubeconfig_mode }} --snapshotter={{ k3s_snapshotter }} --disable={{ k3s_disable_components | join(',') }}"
+
+k3s_enable_ufw: true
+k3s_ufw_allowed_ports:
+  - { port: "22", proto: "tcp", comment: "SSH" }
+  - { port: "80", proto: "tcp", comment: "HTTP Ingress" }
+  - { port: "443", proto: "tcp", comment: "HTTPS Ingress" }
+  - { port: "6443", proto: "tcp", comment: "K3s API" }
+  - { port: "8472", proto: "udp", comment: "Flannel VXLAN" }
+
+k3s_sysctl_params:
+  net.ipv4.ip_forward: "1"
+  net.ipv6.conf.all.forwarding: "1"
+  fs.inotify.max_user_watches: "524288"
+  fs.inotify.max_user_instances: "8192"
+  vm.overcommit_memory: "1"

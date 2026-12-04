@@ -102,3 +102,16 @@ web/public/circuits/
 # Repopulated by `make bootstrap`. Never committed.
 # ============================================================
 cache/
+
+# ============================================================
+# Infrastructure as Code (Terraform / OpenTofu / Ansible)
+# ============================================================
+.terraform/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+*.auto.tfvars
+!terraform.tfvars.example
+*.retry

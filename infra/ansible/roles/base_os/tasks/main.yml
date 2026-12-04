@@ -1,0 +1,71 @@
+---
+- name: Update apt cache and install prerequisite packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    name:
+      - curl
+      - ca-certificates
+      - gnupg
+      - iptables
+      - open-iscsi
+      - jq
+      - ufw
+    state: present
+
+- name: Disable swap immediately
+  ansible.builtin.command: swapoff -a
+  changed_when: false
+  when: ansible_virtualization_type != "docker"
+
+- name: Remove swap entries from /etc/fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^\s*[^#]\S+\s+\S+\s+swap\s+'
+    state: absent
+
+- name: Ensure kernel modules configuration exists for Kubernetes
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/k3s.conf
+    mode: "0644"
+    content: |
+      overlay
+      br_netfilter
+
+- name: Load overlay and br_netfilter kernel modules
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - overlay
+    - br_netfilter
+  when: ansible_virtualization_type != "docker"
+
+- name: Apply sysctl parameters for Kubernetes networking
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    sysctl_file: /etc/sysctl.d/99-k3s.conf
+    reload: true
+  loop: "{{ k3s_sysctl_params | dict2items }}"
+  when: ansible_virtualization_type != "docker"
+
+- name: Configure UFW rules on non-container hosts
+  when:
+    - k3s_enable_ufw | bool
+    - ansible_virtualization_type != "docker"
+  block:
+    - name: Allow required ports in UFW
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.port }}"
+        proto: "{{ item.proto }}"
+        comment: "{{ item.comment }}"
+      loop: "{{ k3s_ufw_allowed_ports }}"
+
+    - name: Enable UFW with default deny incoming
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
