@@ -30,15 +30,19 @@ services:
     image: postgres:16-alpine
     container_name: zkpool-postgres
     environment:
-      POSTGRES_USER: zkpool
-      POSTGRES_PASSWORD: zkpool_dev_password
-      POSTGRES_DB: zkpool
+      POSTGRES_USER: ${POSTGRES_USER:-zkpool}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zkpool_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-zkpool}
     ports:
       - "5432:5432"
     volumes:
       - zkpool-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U zkpool -d zkpool"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-zkpool} -d ${POSTGRES_DB:-zkpool}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -78,8 +82,8 @@ services:
       - ../.env:/home/i/.env
       - ../.secrets:/home/i/.secrets
     ports:
-      - "4001:4001"
-      - "4002:4002"
+      - "${PORT:-4001}:${PORT:-4001}"
+      - "${PROVER_PORT:-4002}:${PROVER_PORT:-4002}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -103,10 +107,29 @@ services:
       - ../circuits:/home/i/circuits:ro
       - ../.env:/home/i/.env
     ports:
-      - "4003:4003"
+      - "${MERKLE_PORT:-4003}:${MERKLE_PORT:-4003}"
     depends_on:
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  gateway:
+    image: zkpool-node-base:latest
+    container_name: zkpool-gateway
+    stdin_open: true
+    tty: true
+    working_dir: /home/i/services/gateway
+    env_file:
+      - ../.env
+    volumes:
+      - ../services/gateway:/home/i/services/gateway
+      - ../.env:/home/i/.env:ro
+    ports:
+      - "${GATEWAY_PORT:-4000}:${GATEWAY_PORT:-4000}"
+    command: ["node", "src/server.js"]
+    depends_on:
+      - mesh
+      - merkle
     restart: unless-stopped
 
   frontend:
@@ -115,10 +138,12 @@ services:
       dockerfile: infra/docker/Dockerfile.frontend
     image: zkpool-frontend:latest
     container_name: zkpool-web
+    env_file:
+      - ../.env
     ports:
-      - "8080:80"
+      - "${WEB_PORT:-8080}:80"
     depends_on:
-      - mesh
+      - gateway
     restart: unless-stopped
 
   prometheus:
@@ -136,6 +161,7 @@ services:
     depends_on:
       - mesh
       - merkle
+      - gateway
     restart: unless-stopped
 
   grafana:
@@ -144,8 +170,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - zkpool-grafana-data:/var/lib/grafana

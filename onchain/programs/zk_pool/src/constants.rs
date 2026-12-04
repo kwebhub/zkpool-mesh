@@ -95,7 +95,7 @@ pub const PROOF_LEN: usize = 388;
 /// The `withdraw` instruction calls this program via CPI to verify the
 /// Groth16 proof. If the circuit is ever changed, the verifier program
 /// must be rebuilt and this constant must be updated.
-pub const VERIFIER_PROGRAM_ID: Pubkey = pubkey!("GCEReJsWwsRuaSHRep5CSDJoDZirAanPxkN3YKdtyTF");
+pub const VERIFIER_PROGRAM_ID: Pubkey = pubkey!("BJ2YDe8L5dpgcDnt7rtNadmBPsRLLvzCpjXvjuC7mp4a");
 
 // ============================================================
 // Economics

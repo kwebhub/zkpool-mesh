@@ -2,7 +2,7 @@ status:
 	@echo "==> containers"
 	@$(COMPOSE) ps
 	@echo "==> HTTP health"
-	@for entry in "4001 /api/health" "4002 /health" "4003 /health"; do \
+	@for entry in "$${PORT:-4001} /api/health" "$${PROVER_PORT:-4002} /health" "$${MERKLE_PORT:-4003} /health" "$${GATEWAY_PORT:-4000} /health"; do \
 	  p=$${entry%% *}; path=$${entry##* }; \
 	  code=$$(curl -s -o /dev/null -w "%{http_code}" -m 3 "http://localhost:$$p$$path" 2>/dev/null); \
 	  echo "   $$p$$path -> $$code"; \
@@ -38,15 +38,16 @@ verify: sync-ids
 	@POOL=$$(grep -E "^POOL_ADDRESS=" .env | cut -d= -f2); \
 	  RT=$$(docker exec $(REDIS) redis-cli GET "tree:$$POOL:root" 2>/dev/null); \
 	  if [ -z "$$RT" ] || [ "$$RT" = "(nil)" ]; then echo "   дерево ещё не инициализировано"; else echo "   $$RT"; fi
-	@echo "==> api /api/commitments (count)"
-	@curl -s -m 3 http://localhost:4001/api/commitments | python3 -c "import json,sys; d=json.load(sys.stdin); print('count=', d['count'])" 2>/dev/null || echo "   (api not reachable)"
-	@echo "==> api /api/root"
-	@curl -s -m 3 http://localhost:4001/api/root 2>/dev/null || echo "   (api not reachable)"
-	@echo "==> api /api/proof?leaf_index=last"
+	@echo "==> gateway /api/commitments (count)"
+	@curl -s -m 3 "http://localhost:$${GATEWAY_PORT:-4000}/api/commitments" | python3 -c "import json,sys; d=json.load(sys.stdin); print('count=', d['count'])" 2>/dev/null || echo "   (api not reachable)"
+	@echo "==> gateway /api/root"
+	@curl -s -m 3 "http://localhost:$${GATEWAY_PORT:-4000}/api/root" 2>/dev/null || echo "   (api not reachable)"
+	@echo "==> gateway /api/proof?leaf_index=last"
 	@LAST=$$(docker exec $(PG) psql -U zkpool -d zkpool -t -c "SELECT COALESCE(MAX(leaf_index),0) FROM commitments;" 2>/dev/null | tr -d ' '); \
-	  curl -s -m 5 "http://localhost:4001/api/proof?leaf_index=$$LAST" | head -c 200; echo
+	  curl -s -m 5 "http://localhost:$${GATEWAY_PORT:-4000}/api/proof?leaf_index=$$LAST" | head -c 200; echo
 
 logs:
+	@echo "==> gateway"; docker logs --tail 20 zkpool-gateway 2>/dev/null || true
 	@echo "==> merkle";  docker logs --tail 20 zkpool-merkle 2>/dev/null || true
 	@echo "==> backend"; docker exec zkpool-mesh bash -lc 'tail -20 /tmp/backend.log 2>/dev/null' || true
 	@echo "==> prover";  docker exec zkpool-mesh bash -lc 'tail -20 /tmp/prover.log 2>/dev/null' || true

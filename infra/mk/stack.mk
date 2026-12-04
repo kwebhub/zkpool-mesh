@@ -29,13 +29,14 @@ mesh:
 	@$(COMPOSE) build frontend && $(COMPOSE) up -d frontend
 
 services:
-	@echo "==> [stack] restart merkle/backend/prover"
+	@echo "==> [stack] restart merkle/backend/prover/gateway"
 	@docker restart zkpool-merkle zkpool-mesh >/dev/null
 	@docker exec -d zkpool-merkle bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; cd /home/i/services/merkle && node src/server.js > /tmp/merkle.log 2>&1' || true
 	@docker exec -d zkpool-mesh bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; cd /home/i/services/prover && ./target/release/zkpool-prover > /tmp/prover.log 2>&1' || true
 	@docker exec -d zkpool-mesh bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; cd /home/i/services/backend && ./target/release/zkpool-backend > /tmp/backend.log 2>&1' || true
+	@$(COMPOSE) up -d gateway >/dev/null
 	@sleep 5
-	@for entry in "4001 /api/health" "4002 /health" "4003 /health"; do \
+	@for entry in "$${PORT:-4001} /api/health" "$${PROVER_PORT:-4002} /health" "$${MERKLE_PORT:-4003} /health" "$${GATEWAY_PORT:-4000} /health"; do \
 	  p=$${entry%% *}; path=$${entry##* }; \
 	  ok=0; for i in 1 2 3 4 5; do \
 	    if curl -sf -m 3 "http://localhost:$$p$$path" >/dev/null 2>&1; then echo "   ok  port $$p$$path"; ok=1; break; fi; \
@@ -55,10 +56,10 @@ e2e:
 	@echo "==> [stack] waiting for indexer (poll /api/commitments, up to 60s)"
 	@COMMIT=$$(python3 -c "import json; print(json.load(open('/tmp/note.json'))['commitment'])"); \
 	  for i in $$(seq 1 30); do \
-	    if curl -s http://localhost:4001/api/commitments | grep -q "$$COMMIT"; then echo "   ok  commitment indexed"; break; fi; \
+	    if curl -s "http://localhost:$${GATEWAY_PORT:-4000}/api/commitments" | grep -q "$$COMMIT"; then echo "   ok  commitment indexed"; break; fi; \
 	    sleep 2; \
 	  done; \
-	  curl -s http://localhost:4001/api/commitments | grep -q "$$COMMIT" || { echo "   FAIL commitment not indexed"; exit 1; }
+	  curl -s "http://localhost:$${GATEWAY_PORT:-4000}/api/commitments" | grep -q "$$COMMIT" || { echo "   FAIL commitment not indexed"; exit 1; }
 	@docker cp /tmp/note.json zkpool-mesh:/tmp/note.json
 	@echo "==> [stack] e2e withdraw"
 	@docker exec zkpool-mesh bash -c 'cd /home/i && ./scripts/e2e-withdraw/target/release/e2e-withdraw /tmp/note.json $(E2E_RECIPIENT)' 2>&1 | tee /tmp/e2e-withdraw.log
@@ -81,7 +82,7 @@ e2e-split:
 	@COMMITS=$$(python3 -c "import json; print(' '.join(n['commitment'] for n in json.load(open('/tmp/notes.json'))))"); \
 	  for i in $$(seq 1 60); do \
 	    ok=1; for c in $$COMMITS; do \
-	      curl -s http://localhost:4001/api/commitments | grep -q "$$c" || ok=0; done; \
+	      curl -s "http://localhost:$${GATEWAY_PORT:-4000}/api/commitments" | grep -q "$$c" || ok=0; done; \
 	    [ $$ok -eq 1 ] && { echo "   ok  3 commitments indexed"; break; }; \
 	    sleep 2; \
 	  done; \
