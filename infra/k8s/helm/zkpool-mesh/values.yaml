@@ -1,0 +1,74 @@
+namespace: zkpool
+
+images:
+  pullPolicy: IfNotPresent
+  base:
+    repository: zkpool-runtime
+    tag: latest
+  nodeBase:
+    repository: zkpool-node-runtime
+    tag: latest
+  frontend:
+    repository: zkpool-frontend
+    tag: latest
+  postgres:
+    repository: postgres
+    tag: 16-alpine
+  redis:
+    repository: redis
+    tag: 7-alpine
+
+postgres:
+  port: 5432
+  user: zkpool
+  database: zkpool
+  storage: 2Gi
+
+redis:
+  port: 6379
+  storage: 1Gi
+
+backend:
+  port: 4001
+  solanaRpcUrl: http://solana-test-validator:8899
+  indexerPollIntervalSecs: "5"
+  indexerPageSize: "100"
+  indexerMaxPages: "10"
+  rateLimitWithdrawPerMin: "5"
+  rateLimitReadPerMin: "60"
+  merkleTreeDepth: "20"
+  logFormat: json
+  rustLog: info
+
+prover:
+  port: 4002
+  circuitDir: /home/i/circuits/withdrawal
+  nargoBin: nargo
+  sunspotBin: /home/i/sunspot/go/sunspot
+  nargoTimeoutSecs: "30"
+  sunspotTimeoutSecs: "30"
+
+merkle:
+  port: 4003
+
+gateway:
+  port: 4000
+  host: 0.0.0.0
+  backendTimeoutMs: "65000"
+  proverTimeoutMs: "65000"
+  merkleTimeoutMs: "10000"
+  healthTimeoutMs: "2000"
+
+frontend:
+  port: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: zkpool.local
+  tls:
+    enabled: false
+  secretName: zkpool-tls
+
+secrets:
+  secretName: zkpool-secrets

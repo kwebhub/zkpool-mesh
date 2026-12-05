@@ -97,6 +97,7 @@ include infra/mk/stack.mk
 include infra/mk/test.mk
 include infra/mk/diag.mk
 include infra/mk/iac.mk
+include infra/mk/k8s.mk
 
 reset:
 	@$(COMPOSE) down -v --remove-orphans

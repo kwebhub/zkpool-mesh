@@ -17,6 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 ARG TFLINT_VERSION=0.55.1
+ARG KUBECTL_VERSION=v1.31.4
+ARG HELM_VERSION=v3.17.1
+ARG KUBESEAL_VERSION=0.28.0
 
 RUN set -e; \
   HOST_TOFU="get.opentofu.org"; \
@@ -29,7 +32,21 @@ RUN set -e; \
   curl -fsSL "https://${HOST_GH}/${TFLINT_ZIP}" -o /tmp/tflint.zip; \
   unzip -o /tmp/tflint.zip -d /usr/local/bin; \
   chmod +x /usr/local/bin/tflint; \
-  rm -f /tmp/tflint.zip
+  rm -f /tmp/tflint.zip; \
+  HOST_K8S="dl.k8s.io"; \
+  curl -fsSL "https://${HOST_K8S}/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" -o /usr/local/bin/kubectl; \
+  chmod +x /usr/local/bin/kubectl; \
+  HOST_HELM="get.helm.sh"; \
+  curl -fsSL "https://${HOST_HELM}/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o /tmp/helm.tar.gz; \
+  tar -xzf /tmp/helm.tar.gz -C /tmp; \
+  mv /tmp/linux-amd64/helm /usr/local/bin/helm; \
+  chmod +x /usr/local/bin/helm; \
+  rm -rf /tmp/helm.tar.gz /tmp/linux-amd64; \
+  KUBESEAL_TAR="bitnami-labs/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz"; \
+  curl -fsSL "https://${HOST_GH}/${KUBESEAL_TAR}" -o /tmp/kubeseal.tar.gz; \
+  tar -xzf /tmp/kubeseal.tar.gz -C /usr/local/bin kubeseal; \
+  chmod +x /usr/local/bin/kubeseal; \
+  rm -f /tmp/kubeseal.tar.gz
 
 RUN python3 -m venv /opt/ansible-venv \
   && /opt/ansible-venv/bin/pip install --no-cache-dir --upgrade pip \
@@ -53,6 +70,6 @@ WORKDIR /home/i
 ENV HOME=/home/i \
   PATH=/opt/ansible-venv/bin:${PATH}
 
-RUN tofu --version && tflint --version && ansible-playbook --version && ansible-lint --version
+RUN tofu --version && tflint --version && ansible-playbook --version && ansible-lint --version && kubectl version --client && helm version --short && kubeseal --version
 
 CMD ["/bin/bash"]

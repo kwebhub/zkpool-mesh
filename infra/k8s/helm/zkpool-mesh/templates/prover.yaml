@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prover
+  labels:
+    app: prover
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prover
+      {{- include "zkpool-mesh.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: prover
+        {{- include "zkpool-mesh.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: prover
+          image: "{{ .Values.images.base.repository }}:{{ .Values.images.base.tag }}"
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          workingDir: /home/i/services/prover
+          command:
+            - ./target/release/zkpool-prover
+          ports:
+            - name: http
+              containerPort: {{ .Values.prover.port }}
+          envFrom:
+            - configMapRef:
+                name: zkpool-config
+            - secretRef:
+                name: {{ .Values.secrets.secretName }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prover
+  labels:
+    app: prover
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: prover
+    {{- include "zkpool-mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.prover.port }}
+      targetPort: http

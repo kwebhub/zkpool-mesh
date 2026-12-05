@@ -2,7 +2,7 @@
 
 > **Demo / educational project.** Not production software. Solana Devnet only.
 > ZK pool for SOL transfers with microservices, K3s, and DevSecOps — a reference
-> implementation for [zkpool-tutorial](https://github.com).
+> implementation for [zkpool-tutorial](https://kwebhub.github.io/).
 
 A private pool for SOL transfers on Solana using ZK proofs (Groth16 on BN254).
 A user deposits SOL into a shared vault, receives a deposit note, and later
@@ -26,12 +26,12 @@ withdrawal.
 │ FRONTEND (Vue 3 + Vite + Pinia + TS + Pug + SCSS) — :8080        │
 │   zkpool-web (nginx:alpine, proxies /api/* -> gateway:4000)      │
 └──────────────────────────────────────────────────────────────────┘
-↓ HTTP
+                             ↓ HTTP
 ┌──────────────────────────────────────────────────────────────────┐
 │ API GATEWAY (Node.js zero-dependency) — :4000                    │
 │   zkpool-gateway (/api/health, /api/v1/*, rate-limit, CORS)      │
 └──────────────────────────────────────────────────────────────────┘
-↓ HTTP                    ↓ HTTP
+                 ↓ HTTP                    ↓ HTTP
 ┌───────────────────────────────────┐ ┌────────────────────────────┐
 │ BACKEND (Rust + axum) — :4001     │ │ MERKLE (Node.js) — :4003   │
 │   zkpool-mesh                     │ │   zkpool-merkle            │
@@ -39,7 +39,7 @@ withdrawal.
 │   /api/root    /api/proof         │ └────────────────────────────┘
 │   /api/withdraw  /metrics         │
 └───────────────────────────────────┘
-↓               ↓               ↓ HTTP
+        ↓               ↓                  ↓ HTTP
 ┌──────────────┐ ┌──────────────┐ ┌────────────────────────────────┐
 │ POSTGRES 16  │ │ REDIS 7      │ │ PROVER (Rust + Sunspot) — :4002│
 │  :5432       │ │  :6379       │ │   zkpool-mesh                  │
@@ -77,8 +77,10 @@ withdrawal.
 | `zkpool-node-base` | `Dockerfile.node-base` | `zkpool-merkle`, `zkpool-gateway` | merkle, gateway |
 | `zkpool-frontend` | `Dockerfile.frontend` | `zkpool-web` | frontend |
 | `zkpool-test` | `Dockerfile.test` | `zkpool-validator` | solana-test-validator |
-| `zkpool-iac` | `Dockerfile.iac` | ephemeral | OpenTofu, tflint, Ansible, ansible-lint |
+| `zkpool-iac` | `Dockerfile.iac` | ephemeral | OpenTofu, tflint, Ansible, ansible-lint, kubectl, helm, kubeseal |
 | `zkpool-k3s-node` | `Dockerfile.k3s-node` | `zkpool-k3s-node` | local systemd K3s test node |
+| `zkpool-runtime` | `Dockerfile.runtime` | K3s pods | self-contained Rust runtime (backend, prover, nargo, sunspot, circuits) |
+| `zkpool-node-runtime` | `Dockerfile.node-runtime` | K3s pods | self-contained Node.js runtime (merkle, gateway) |
 
 **Cache flow:**
 
@@ -135,40 +137,58 @@ make stack
 
 # 8. E2E: deposit → withdraw
 make e2e
+```
 
-Daily use
+### Daily use
 
-bash
+```bash
 make up       # start infra + services
 make status   # containers + health + Postgres/Redis counts
 make logs     # tail gateway/merkle/prover/backend/frontend logs
 make down     # stop all
 make reset    # clean re-deploy of contracts & DB state on running stack
 make wipe     # remove containers, volumes, images (cache/ preserved)
-Используйте код с осторожностью.
+```
 
-Full cycle & tests
+### Full cycle & tests
 
-bash
+```bash
 make redeploy        # wipe → boot → chain → infra → stack → e2e
 make e2e             # deposit (1 note) → withdraw
 make e2e-split       # split deposit (3 notes) → withdraw each
 make test-contracts  # API Gateway contract & Merkle integration tests
 make test-web        # Playwright E2E frontend tests
-Используйте код с осторожностью.
+```
+
 Logs are saved to /tmp/e2e-deposit.log, /tmp/e2e-withdraw.log, /tmp/e2e-split.log.
 
-Infrastructure as Code (OCI ARM + K3s)
+### Infrastructure as Code (OCI ARM + K3s)
 
-bash
+```bash
 make iac-build           # build zkpool-iac and zkpool-k3s-node images
 make iac-lint            # tofu fmt/validate, tflint and ansible-lint
 make iac-node-up         # start local systemd K3s test node
 make iac-bootstrap-local # bootstrap K3s via Ansible on local test node
 make iac-verify          # verify K3s node, system pods & .secrets/k3s.yaml
 make iac-node-down       # remove local K3s test node
-Используйте код с осторожностью.
 ```
+
+### Kubernetes Deployment (Helm + Ingress + Sealed Secrets)
+
+```bash
+make k8s-lint         # helm lint --strict & template render check
+make k8s-addons       # install ingress-nginx & sealed-secrets controllers
+make k8s-seal-secrets # encrypt .env secrets with kubeseal
+make k8s-load-images  # build self-contained runtime images & load into K3s
+make k8s-deploy       # deploy Helm release zkpool-mesh
+make k8s-verify       # verify pods, services, Ingress & SealedSecret routes
+make k8s-down         # uninstall Helm release
+```
+
+## K3s vs K8s Layering
+
+- k3s (infra/ansible/roles/k3s/, make iac-bootstrap-*): host-level provisioning and distribution setup (systemd unit, disabled built-in Traefik, kubeconfig extraction).
+- k8s (infra/k8s/, infra/mk/k8s.mk, make k8s-*): cluster-level controllers (ingress-nginx, sealed-secrets) and portable Kubernetes workloads packaged as a Helm chart (zkpool-mesh), keeping application manifests independent of the underlying Kubernetes distribution.
 
 ## Repository layout
 
@@ -187,14 +207,15 @@ zkpool-mesh/
 ├── infra/
 │   ├── terraform/    OpenTofu OCI Always Free ARM (VM.Standard.A1.Flex, VCN, reserved IP)
 │   ├── ansible/      K3s bootstrap roles (base_os, k3s) & inventories
+│   ├── k8s/          Helm chart (zkpool-mesh), Ingress, Sealed Secrets & k8s.env
 │   ├── docker/       Dockerfiles & Nginx templates
-│   ├── mk/           Modular Makefiles (infra, chain, stack, test, diag, iac)
+│   ├── mk/           Modular Makefiles (infra, chain, stack, test, diag, iac, k8s)
 │   ├── grafana/      Grafana dashboards & provisioning
 │   ├── prometheus.yml Prometheus scrape targets
 │   └── compose.yml   Local Docker Compose stack
 ├── cache/            gitignored, filled by boot.sh (not removed by make wipe)
 ├── solana/           gitignored, wallet + CLI config
-├── .secrets/         gitignored, deploy logs, keygen.log, k3s.yaml
+├── .secrets/         gitignored, deploy logs, keygen.log, k3s.yaml, k8s-sealed-values.yaml
 ├── .checkpoints/     gitignored, SHA-256 manifests per stage
 └── .github/          Workflows, issue templates, dependabot
 ```
@@ -231,6 +252,11 @@ zkpool-mesh/
 | `iac-node-up` / `iac-node-down` | Start / stop local systemd K3s test node |
 | `iac-bootstrap-local` / `iac-verify` | Bootstrap K3s via Ansible and verify cluster |
 | `iac-plan` / `iac-apply` / `iac-bootstrap-oci` | Provision OCI Always Free ARM and bootstrap K3s |
+| `k8s-lint` | Lint Helm chart (`helm lint --strict` & `helm template`) |
+| `k8s-addons` | Install `ingress-nginx` and `sealed-secrets` controllers into K3s |
+| `k8s-seal-secrets` | Encrypt `.env` secrets with `kubeseal` into `.secrets/k8s-sealed-values.yaml` |
+| `k8s-load-images` | Build self-contained runtime images and import into K3s `containerd` |
+| `k8s-deploy` / `k8s-verify` / `k8s-down` | Deploy, smoke-check Ingress routes, or uninstall Helm release |
 
 ## Documentation
 
