@@ -1,0 +1,18 @@
+FROM zkpool-base:latest AS sdk
+FROM debian:13-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  ca-certificates \
+  libssl3 \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd -m -u 1000 -s /bin/bash i
+
+COPY --from=sdk --chown=i:i /home/i/.local/bin/nargo /usr/local/bin/nargo
+COPY --from=sdk --chown=i:i /home/i/sunspot/go/sunspot /home/i/sunspot/go/sunspot
+
+COPY --chown=i:i services/backend/target/release/zkpool-backend /home/i/services/backend/target/release/zkpool-backend
+COPY --chown=i:i services/prover/target/release/zkpool-prover /home/i/services/prover/target/release/zkpool-prover
+COPY --chown=i:i circuits/withdrawal /home/i/circuits/withdrawal
+
+USER i
+WORKDIR /home/i

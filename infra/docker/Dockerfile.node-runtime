@@ -1,0 +1,7 @@
+FROM zkpool-node-base:latest
+
+COPY --chown=i:i services/merkle /home/i/services/merkle
+COPY --chown=i:i services/gateway /home/i/services/gateway
+
+USER i
+WORKDIR /home/i

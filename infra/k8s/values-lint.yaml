@@ -1,0 +1,9 @@
+secrets:
+  secretName: zkpool-secrets
+  encryptedData:
+    POSTGRES_PASSWORD: "dummy-encrypted-password"
+    DATABASE_URL: "dummy-encrypted-database-url"
+    REDIS_URL: "dummy-encrypted-redis-url"
+    PROGRAM_ID: "dummy-encrypted-program-id"
+    VERIFIER_PROGRAM_ID: "dummy-encrypted-verifier-program-id"
+    POOL_ADDRESS: "dummy-encrypted-pool-address"
