@@ -12,8 +12,8 @@ importers:
         specifier: 11.3.0
         version: 11.3.0
       '@noir-lang/noir_js':
-        specifier: 1.0.0-rc.2
-        version: 1.0.0-rc.2
+        specifier: 1.0.0
+        version: 1.0.0
       fastify:
         specifier: 5.12.5
         version: 5.12.5
@@ -41,17 +41,17 @@ packages:
   '@fastify/proxy-addr@5.1.1':
     resolution: {integrity: sha512-zv07Y9GEuDsJPegZoDFd4SDWaZOW8N2pa0GSrYmKpId/tjt1Hgo3BjZBVjdVpfVrHaA+Qv5jawtS2O50J5xM9g==}
 
-  '@noir-lang/acvm_js@1.0.0-rc.2':
-    resolution: {integrity: sha512-AooQYfr10/i7PCe15aJodeoAGY1XBh99bUwN9rG3vBWIQFlT1aWnUPjudH5R8dzQHkvSkONP1IOK/skJXIgdMw==}
+  '@noir-lang/acvm_js@1.0.0':
+    resolution: {integrity: sha512-PmDnDgnq+oKWbUpDbLFXy+c+QRzznUH+mzoojZ4KKVgkQ/AmQZdE1d9JLgsmRnPQfvMifCIKvKpSkBXqO2b91A==}
 
-  '@noir-lang/noir_js@1.0.0-rc.2':
-    resolution: {integrity: sha512-I9mUcSC80vatHO4BTETNWpMuWfGKxFljj58QZuC6HU/ChXW6pezvwI/yVUvfPFe2D4qN8EY8yLyZWM1Ez7ip4Q==}
+  '@noir-lang/noir_js@1.0.0':
+    resolution: {integrity: sha512-LJKStl4X9MfPc0eAbGHV/AUy5zefil5n0+OVznpd4T9znwNbpAG6KsrcETyREzFEE5vehesCzR0IBOIAIngEaQ==}
 
-  '@noir-lang/noirc_abi@1.0.0-rc.2':
-    resolution: {integrity: sha512-NN1RW12N4b4D+aSsGuqjpSBP6S5IcND3Lz73zzgnZYyc/cI6kbKqyq6RatUGK4NA2V77xTcN5U5lJU52eubrJw==}
+  '@noir-lang/noirc_abi@1.0.0':
+    resolution: {integrity: sha512-psK2i0oq1c1QhqgBIl77gJND0X8a5egj6Lloa85FhTt+R+M2QtiOle3jCwg64HSddCjKZe8OwlCDeqaa630RIg==}
 
-  '@noir-lang/types@1.0.0-rc.2':
-    resolution: {integrity: sha512-6f2e2wWrlKmWjVBHh8keSwVh4QQFrljFl71ZsIa2NLp+HanQsc61X9gu1HCCmZu8n9iS/7xue6t9zF3pQwArLw==}
+  '@noir-lang/types@1.0.0':
+    resolution: {integrity: sha512-+yq5igydWbkrprufpxjsdjFjrc7Led0lDshew2HcXW3NFtXmEhggtHNGOMh502iBFE1KOu6l+t91OG9FAMMWqA==}
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
@@ -216,7 +216,7 @@ snapshots:
   '@fastify/ajv-compiler@4.0.6':
     dependencies:
       ajv: 8.20.0
-      ajv-formats: 3.0.1(ajv@8.20.0)
+      ajv-formats: 3.0.1
       fast-uri: 4.2.1
 
   '@fastify/cors@11.3.0':
@@ -241,27 +241,27 @@ snapshots:
       '@fastify/forwarded': 3.0.2
       ipaddr.js: 2.5.0
 
-  '@noir-lang/acvm_js@1.0.0-rc.2': {}
+  '@noir-lang/acvm_js@1.0.0': {}
 
-  '@noir-lang/noir_js@1.0.0-rc.2':
+  '@noir-lang/noir_js@1.0.0':
     dependencies:
-      '@noir-lang/acvm_js': 1.0.0-rc.2
-      '@noir-lang/noirc_abi': 1.0.0-rc.2
-      '@noir-lang/types': 1.0.0-rc.2
+      '@noir-lang/acvm_js': 1.0.0
+      '@noir-lang/noirc_abi': 1.0.0
+      '@noir-lang/types': 1.0.0
       pako: 3.0.2
 
-  '@noir-lang/noirc_abi@1.0.0-rc.2':
+  '@noir-lang/noirc_abi@1.0.0':
     dependencies:
-      '@noir-lang/types': 1.0.0-rc.2
+      '@noir-lang/types': 1.0.0
 
-  '@noir-lang/types@1.0.0-rc.2': {}
+  '@noir-lang/types@1.0.0': {}
 
   '@pinojs/redact@0.4.0': {}
 
   abstract-logging@2.0.1: {}
 
-  ajv-formats@3.0.1(ajv@8.20.0):
-    optionalDependencies:
+  ajv-formats@3.0.1:
+    dependencies:
       ajv: 8.20.0
 
   ajv@8.20.0:
@@ -290,7 +290,7 @@ snapshots:
     dependencies:
       '@fastify/merge-json-schemas': 0.2.1
       ajv: 8.20.0
-      ajv-formats: 3.0.1(ajv@8.20.0)
+      ajv-formats: 3.0.1
       fast-uri: 4.2.1
       json-schema-ref-resolver: 3.0.0
       rfdc: 1.4.1
