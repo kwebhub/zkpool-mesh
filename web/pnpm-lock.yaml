@@ -38,8 +38,8 @@ importers:
         specifier: 1.5.6
         version: 1.5.6(typescript@5.9.3)
       '@codama/renderers-js':
-        specifier: 2.5.0
-        version: 2.5.0(typescript@5.9.3)
+        specifier: 2.9.1
+        version: 2.9.1(typescript@5.9.3)
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
@@ -116,8 +116,8 @@ packages:
   '@codama/renderers-core@1.4.1':
     resolution: {integrity: sha512-L/mNuzP29emEz9O2+tghToNvtTnfjpenJ984LrnRi4p8uonf3vOROUzDE+9w5httoowQt0YHCxFvQ8DP5lK0DQ==}
 
-  '@codama/renderers-js@2.5.0':
-    resolution: {integrity: sha512-Jh7qkU4jim2YX7JZujSzlMsmi8PIfGW4ZVLF69uq6EmGZJ48oxRR9zVGc1BxYWH3PHxRQsJCLlEzRKqb93XGcA==}
+  '@codama/renderers-js@2.9.1':
+    resolution: {integrity: sha512-+j1q8WLW3BIcHIbf0yDQGKUcsHGVBdCSTtMsEd0O8EFeNADiJ2fpevftSEfxRx8QeNylOfHuJm8P2EQQuhzeqw==}
     engines: {node: '>=20.18.0'}
 
   '@codama/validators@1.11.0':
@@ -1597,7 +1597,7 @@ snapshots:
       '@codama/nodes': 1.11.0
       '@codama/visitors-core': 1.11.0
 
-  '@codama/renderers-js@2.5.0(typescript@5.9.3)':
+  '@codama/renderers-js@2.9.1(typescript@5.9.3)':
     dependencies:
       '@codama/errors': 1.11.0
       '@codama/nodes': 1.11.0
