@@ -1,0 +1,18 @@
+severity:
+  - HIGH
+  - CRITICAL
+
+exit-code: 1
+
+scan:
+  skip-dirs:
+    - .git
+    - .checkpoints
+    - .secrets
+    - cache
+    - solana
+    - node_modules
+    - target
+
+misconfiguration:
+  include-non-failures: false

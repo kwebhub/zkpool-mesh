@@ -20,6 +20,10 @@ ARG TFLINT_VERSION=0.55.1
 ARG KUBECTL_VERSION=v1.31.4
 ARG HELM_VERSION=v3.17.1
 ARG KUBESEAL_VERSION=0.28.0
+ARG TRIVY_VERSION=0.76.2
+ARG GITLEAKS_VERSION=8.30.1
+ARG SYFT_VERSION=1.57.2
+ARG COSIGN_VERSION=v3.1.4
 
 RUN set -e; \
   HOST_TOFU="get.opentofu.org"; \
@@ -46,7 +50,25 @@ RUN set -e; \
   curl -fsSL "https://${HOST_GH}/${KUBESEAL_TAR}" -o /tmp/kubeseal.tar.gz; \
   tar -xzf /tmp/kubeseal.tar.gz -C /usr/local/bin kubeseal; \
   chmod +x /usr/local/bin/kubeseal; \
-  rm -f /tmp/kubeseal.tar.gz
+  rm -f /tmp/kubeseal.tar.gz; \
+  TRIVY_TAR="aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"; \
+  curl -fsSL "https://${HOST_GH}/${TRIVY_TAR}" -o /tmp/trivy.tar.gz; \
+  tar -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy; \
+  chmod +x /usr/local/bin/trivy; \
+  rm -f /tmp/trivy.tar.gz; \
+  GITLEAKS_TAR="gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"; \
+  curl -fsSL "https://${HOST_GH}/${GITLEAKS_TAR}" -o /tmp/gitleaks.tar.gz; \
+  tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks; \
+  chmod +x /usr/local/bin/gitleaks; \
+  rm -f /tmp/gitleaks.tar.gz; \
+  SYFT_TAR="anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"; \
+  curl -fsSL "https://${HOST_GH}/${SYFT_TAR}" -o /tmp/syft.tar.gz; \
+  tar -xzf /tmp/syft.tar.gz -C /usr/local/bin syft; \
+  chmod +x /usr/local/bin/syft; \
+  rm -f /tmp/syft.tar.gz; \
+  COSIGN_BIN="sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"; \
+  curl -fsSL "https://${HOST_GH}/${COSIGN_BIN}" -o /usr/local/bin/cosign; \
+  chmod +x /usr/local/bin/cosign
 
 RUN python3 -m venv /opt/ansible-venv \
   && /opt/ansible-venv/bin/pip install --no-cache-dir --upgrade pip \
@@ -70,6 +92,6 @@ WORKDIR /home/i
 ENV HOME=/home/i \
   PATH=/opt/ansible-venv/bin:${PATH}
 
-RUN tofu --version && tflint --version && ansible-playbook --version && ansible-lint --version && kubectl version --client && helm version --short && kubeseal --version
+RUN tofu --version && tflint --version && ansible-playbook --version && ansible-lint --version && kubectl version --client && helm version --short && kubeseal --version && trivy --version && gitleaks version && syft version && cosign version
 
 CMD ["/bin/bash"]

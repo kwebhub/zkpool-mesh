@@ -1,0 +1,16 @@
+title = "zkpool-mesh gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist for generated fixtures, test keys, and local templates"
+paths = [
+  '''^\.env\.example$''',
+  '''^infra/k8s/values-lint\.yaml$''',
+  '''^infra/terraform/terraform\.tfvars\.example$''',
+  '''^web/e2e/walletMock\.ts$''',
+  '''^circuits/.*\.json$''',
+  '''^services/merkle/circuits/.*\.json$''',
+  '''^web/public/circuits/.*\.json$''',
+]

@@ -10,6 +10,8 @@ RUN pnpm install --frozen-lockfile && pnpm build
 
 FROM nginx:alpine AS runtime
 
+RUN apk update && apk upgrade --no-cache
+
 ENV NGINX_ENVSUBST_FILTER=GATEWAY_URL
 COPY --from=build /home/i/web/dist /usr/share/nginx/html
 COPY infra/docker/nginx.conf.template /etc/nginx/templates/default.conf.template

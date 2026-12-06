@@ -1,4 +1,15 @@
-FROM zkpool-node-base:latest
+FROM zkpool-node-base:latest AS sdk
+FROM debian:13-slim
+
+RUN apt-get update \
+  && apt-get upgrade -y \
+  && apt-get install -y --no-install-recommends \
+  ca-certificates \
+  libatomic1 \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd -m -u 1000 -s /bin/bash i
+
+COPY --from=sdk --chown=i:i /home/i/.local/node/bin/node /usr/local/bin/node
 
 COPY --chown=i:i services/merkle /home/i/services/merkle
 COPY --chown=i:i services/gateway /home/i/services/gateway

@@ -1,0 +1,15 @@
+# DS-0002: infra/docker/Dockerfile.k3s-node runs /sbin/init (systemd PID 1) for local K3s VM emulation; SSH provisioning uses non-root user ubuntu
+DS-0002
+
+# External prebuilt Sunspot Groth16 binary (/home/i/sunspot/go/sunspot) invoked locally by zkpool-prover on validated ACIR artifacts; no SSH/network listener exposed
+GHSA-fj2x-735w-74vq
+CVE-2025-47913
+CVE-2026-39828
+CVE-2026-39829
+CVE-2026-39830
+CVE-2026-39831
+CVE-2026-39832
+CVE-2026-39835
+CVE-2026-42508
+CVE-2026-46597
+CVE-2026-56854

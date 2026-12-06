@@ -7,7 +7,7 @@ k8s_run := docker run --rm --network $(IAC_NETWORK) \
   -e KUBECONFIG=$(KUBECONFIG_PATH) \
   -w /home/i $(IAC_IMAGE) bash -c
 
-.PHONY: k8s-lint k8s-addons k8s-seal-secrets k8s-load-images k8s-deploy k8s-verify k8s-down
+.PHONY: k8s-lint k8s-addons k8s-seal-secrets k8s-load-images k8s-deploy k8s-verify k8s-argocd k8s-argocd-verify k8s-down
 
 k8s-lint:
 	@echo "==> [k8s] helm lint & template render check"
@@ -95,6 +95,30 @@ k8s-verify:
 	  curl -fsS -H "Host: zkpool.local" "http://$$INGRESS_IP/health" | grep -q "\"gateway\":\"ok\""; \
 	  curl -fsS -H "Host: zkpool.local" "http://$$INGRESS_IP/api/health" | grep -q "\"db\":true"; \
 	  echo "   ok ingress routes verified (frontend, gateway, backend, prover, merkle, postgres)"'
+
+k8s-argocd:
+	@test -f .secrets/k3s.yaml || { echo "ERROR: .secrets/k3s.yaml missing — run make iac-bootstrap-local first"; exit 1; }
+	@echo "==> [k8s] installing Argo CD & applying GitOps project/application"
+	@$(k8s_run) 'set -e; \
+	  helm repo add argo $(ARGOCD_REPO) >/dev/null; \
+	  helm repo update >/dev/null; \
+	  helm upgrade --install argocd argo/argo-cd \
+	    --version $(ARGOCD_VER) \
+	    -n $(ARGOCD_NS) --create-namespace \
+	    --set configs.params."server\.insecure"=true \
+	    --set dex.enabled=false \
+	    --set notifications.enabled=false \
+	    --set applicationSet.enabled=false \
+	    --wait --timeout 5m; \
+	  kubectl apply -f $(ARGOCD_DIR)/project.yaml; \
+	  kubectl apply -f $(ARGOCD_DIR)/application.yaml'
+	@echo "   ok Argo CD installed and GitOps manifests applied"
+
+k8s-argocd-verify:
+	@echo "==> [k8s] verifying Argo CD control plane and Application CR"
+	@$(k8s_run) 'set -e; \
+	  kubectl get pods,appprojects,applications -n $(ARGOCD_NS) -o wide; \
+	  kubectl get application zkpool-mesh -n $(ARGOCD_NS) -o jsonpath="{.metadata.name} -> {.spec.destination.namespace} ({.spec.source.repoURL}){\"\n\"}"'
 
 k8s-down:
 	@echo "==> [k8s] uninstalling Helm release $(K8S_RELEASE)"

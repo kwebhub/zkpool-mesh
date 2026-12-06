@@ -77,7 +77,7 @@ withdrawal.
 | `zkpool-node-base` | `Dockerfile.node-base` | `zkpool-merkle`, `zkpool-gateway` | merkle, gateway |
 | `zkpool-frontend` | `Dockerfile.frontend` | `zkpool-web` | frontend |
 | `zkpool-test` | `Dockerfile.test` | `zkpool-validator` | solana-test-validator |
-| `zkpool-iac` | `Dockerfile.iac` | ephemeral | OpenTofu, tflint, Ansible, ansible-lint, kubectl, helm, kubeseal |
+| `zkpool-iac` | `Dockerfile.iac` | ephemeral | OpenTofu, tflint, Ansible, ansible-lint, kubectl, helm, kubeseal, trivy, gitleaks, syft, cosign |
 | `zkpool-k3s-node` | `Dockerfile.k3s-node` | `zkpool-k3s-node` | local systemd K3s test node |
 | `zkpool-runtime` | `Dockerfile.runtime` | K3s pods | self-contained Rust runtime (backend, prover, nargo, sunspot, circuits) |
 | `zkpool-node-runtime` | `Dockerfile.node-runtime` | K3s pods | self-contained Node.js runtime (merkle, gateway) |
@@ -185,6 +185,21 @@ make k8s-verify       # verify pods, services, Ingress & SealedSecret routes
 make k8s-down         # uninstall Helm release
 ```
 
+### DevSecOps & GitOps (CodeQL, Trivy, Gitleaks, Syft, Cosign, Argo CD)
+
+```sh
+make sec-secrets      # Gitleaks secret scan across working tree and Git history
+make sec-deps         # cargo-deny + Trivy lockfile vulnerability scan
+make sec-iac          # Trivy IaC misconfiguration scan (Docker, Terraform, K8s)
+make sec-images       # Trivy vulnerability scan across runtime container images
+make sec-sbom         # Syft SBOM generation (CycloneDX + SPDX)
+make sec-sign         # Sign SBOM artifacts with Cosign
+make sec-verify       # Verify Cosign signatures
+make sec-all          # Full local DevSecOps verification pipeline
+make k8s-argocd       # Install Argo CD & apply GitOps AppProject/Application
+make k8s-argocd-verify # Verify Argo CD control plane and Application CR
+```
+
 ## K3s vs K8s Layering
 
 - k3s (infra/ansible/roles/k3s/, make iac-bootstrap-*): host-level provisioning and distribution setup (systemd unit, disabled built-in Traefik, kubeconfig extraction).
@@ -207,9 +222,9 @@ zkpool-mesh/
 ├── infra/
 │   ├── terraform/    OpenTofu OCI Always Free ARM (VM.Standard.A1.Flex, VCN, reserved IP)
 │   ├── ansible/      K3s bootstrap roles (base_os, k3s) & inventories
-│   ├── k8s/          Helm chart (zkpool-mesh), Ingress, Sealed Secrets & k8s.env
+│   ├── k8s/          Helm chart (zkpool-mesh), Argo CD manifests, Ingress, Sealed Secrets & k8s.env
 │   ├── docker/       Dockerfiles & Nginx templates
-│   ├── mk/           Modular Makefiles (infra, chain, stack, test, diag, iac, k8s)
+│   ├── mk/           Modular Makefiles (infra, chain, stack, test, diag, iac, k8s, sec)
 │   ├── grafana/      Grafana dashboards & provisioning
 │   ├── prometheus.yml Prometheus scrape targets
 │   └── compose.yml   Local Docker Compose stack
@@ -217,7 +232,10 @@ zkpool-mesh/
 ├── solana/           gitignored, wallet + CLI config
 ├── .secrets/         gitignored, deploy logs, keygen.log, k3s.yaml, k8s-sealed-values.yaml
 ├── .checkpoints/     gitignored, SHA-256 manifests per stage
-└── .github/          Workflows, issue templates, dependabot
+├── .github/          Workflows, issue templates, dependabot
+├── .gitleaks.toml    Gitleaks secret scan rules & allowlist
+├── trivy.yaml        Trivy severity, scanner & skip-dir config
+└── .trivyignore      Documented Trivy exceptions
 ```
 
 ## Make targets
@@ -257,6 +275,10 @@ zkpool-mesh/
 | `k8s-seal-secrets` | Encrypt `.env` secrets with `kubeseal` into `.secrets/k8s-sealed-values.yaml` |
 | `k8s-load-images` | Build self-contained runtime images and import into K3s `containerd` |
 | `k8s-deploy` / `k8s-verify` / `k8s-down` | Deploy, smoke-check Ingress routes, or uninstall Helm release |
+| `k8s-argocd` / `k8s-argocd-verify` | Install Argo CD, apply GitOps manifests, and verify control plane |
+| `sec-secrets` / `sec-deps` / `sec-iac` | Run Gitleaks, `cargo-deny`, and Trivy FS/IaC scans |
+| `sec-images` / `sec-sbom` | Scan runtime images with Trivy and generate CycloneDX/SPDX SBOMs via Syft |
+| `sec-sign` / `sec-verify` / `sec-all` | Sign/verify SBOMs with Cosign and run full DevSecOps gate |
 
 ## Documentation
 

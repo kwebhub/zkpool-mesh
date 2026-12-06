@@ -70,8 +70,14 @@ issues are welcome as discussions, not security advisories.
 
 ## What we do
 
-- Run automated audits (`cargo-audit`, `cargo-deny`, `pnpm audit`) in CI.
-- Pin dependency versions for reproducibility.
+- Run automated DevSecOps pipelines (`.github/workflows/devsecops.yml` and `make sec-all`):
+  - **CodeQL** SAST for Rust and JavaScript/TypeScript.
+  - **Gitleaks** secret scanning across working tree and Git history (`.gitleaks.toml`).
+  - **cargo-deny** advisory, license, ban, and source checks across all Rust workspaces (`deny.toml`).
+  - **Trivy** vulnerability and IaC misconfiguration scans across lockfiles, Dockerfiles, Terraform, Kubernetes manifests, and runtime container images (`trivy.yaml`, `.trivyignore`).
+  - **Syft** SBOM generation in CycloneDX and SPDX formats.
+  - **Cosign** cryptographic signing and verification of SBOMs and release attestations.
+- Pin dependency versions and keep Dependabot active (`.github/dependabot.yml`).
 - Publish known limitations in `docs/ru/articles/` and `docs/PROJECT_CONTEXT.md` §6.
 - Credit reporters in release notes (unless anonymity is requested).
 

@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: zkpool-mesh
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: zkpool-mesh
+  source:
+    repoURL: https://github.com/kwebhub/zkpool-mesh.git
+    targetRevision: main
+    path: infra/k8s/helm/zkpool-mesh
+    helm:
+      releaseName: zkpool-mesh
+      valueFiles:
+        - values.yaml
+        - ../../../values-lint.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: zkpool
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
