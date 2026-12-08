@@ -1,0 +1,127 @@
+{{- if .Values.observability.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: zkpool-observability-config
+  labels:
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+data:
+  loki-config.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: {{ .Values.observability.loki.port }}
+      log_level: warn
+    common:
+      instance_addr: 127.0.0.1
+      path_prefix: /loki
+      storage:
+        filesystem:
+          chunks_directory: /loki/chunks
+          rules_directory: /loki/rules
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+    schema_config:
+      configs:
+        - from: 2024-01-01
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+    limits_config:
+      retention_period: 168h
+      allow_structured_metadata: true
+    analytics:
+      reporting_enabled: false
+
+  tempo-config.yaml: |
+    stream_over_http_enabled: true
+    server:
+      http_listen_port: {{ .Values.observability.tempo.httpPort }}
+      log_level: warn
+    distributor:
+      receivers:
+        otlp:
+          protocols:
+            http:
+              endpoint: "0.0.0.0:{{ .Values.observability.tempo.otlpHttpPort }}"
+            grpc:
+              endpoint: "0.0.0.0:{{ .Values.observability.tempo.otlpGrpcPort }}"
+    ingester:
+      max_block_duration: 5m
+    compactor:
+      compaction:
+        block_retention: 168h
+    storage:
+      trace:
+        backend: local
+        wal:
+          path: /var/tempo/wal
+        local:
+          path: /var/tempo/blocks
+
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+    route:
+      group_by: ["alertname", "service", "slo"]
+      group_wait: 15s
+      group_interval: 2m
+      repeat_interval: 2h
+      receiver: "zkpool-default"
+    receivers:
+      - name: "zkpool-default"
+        webhook_configs:
+          - url: "http://gateway:{{ .Values.gateway.port }}/health"
+            send_resolved: true
+
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager:{{ .Values.observability.alertmanager.port }}"]
+    rule_files:
+      - /etc/prometheus/rules/slo-rules.yml
+    scrape_configs:
+      - job_name: "zkpool-backend"
+        static_configs:
+          - targets: ["backend:{{ .Values.backend.port }}"]
+      - job_name: "zkpool-prover"
+        static_configs:
+          - targets: ["prover:{{ .Values.prover.port }}"]
+      - job_name: "zkpool-merkle"
+        static_configs:
+          - targets: ["merkle:{{ .Values.merkle.port }}"]
+      - job_name: "zkpool-gateway"
+        static_configs:
+          - targets: ["gateway:{{ .Values.gateway.port }}"]
+
+  slo-rules.yml: |
+    groups:
+      - name: zkpool-slo-recording
+        interval: 15s
+        rules:
+          - record: zkpool:slo_api_availability:sli_ratio5m
+            expr: 1 - (sum(rate(gateway_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(gateway_requests_total[5m])), 1e-9))
+          - record: zkpool:slo_api_availability:burn_rate5m
+            expr: (1 - zkpool:slo_api_availability:sli_ratio5m) / 0.001
+          - record: zkpool:slo_api_availability:burn_rate1h
+            expr: (sum(rate(gateway_requests_total{status=~"5.."}[1h])) / clamp_min(sum(rate(gateway_requests_total[1h])), 1e-9)) / 0.001
+      - name: zkpool-slo-alerts
+        rules:
+          - alert: ZkpoolApiAvailabilityBurnRateCritical
+            expr: zkpool:slo_api_availability:burn_rate1h > 14.4 and zkpool:slo_api_availability:burn_rate5m > 14.4
+            for: 2m
+            labels:
+              severity: critical
+              service: gateway
+              slo: api_availability
+            annotations:
+              summary: "Critical error budget burn rate on API Gateway (SLO 99.9%)"
+{{- end }}

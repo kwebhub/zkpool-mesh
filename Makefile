@@ -30,7 +30,7 @@ mesh_run := docker run --rm --network $(COMPOSE_NETWORK) -e GNARK_VERIFIER_BIN=/
         validate-spec sync sync-check check deps mesh services stack \
         test-circuits test-rust test-onchain test-merkle test-contracts test-web test \
         iac-build iac-lint-tf iac-lint-ansible iac-lint iac-node-up iac-node-down iac-bootstrap-local iac-bootstrap-oci iac-verify \
-        e2e e2e-build e2e-split redeploy status logs verify sync-ids
+        e2e e2e-build e2e-split redeploy status logs verify sync-ids obs-check
 
 help:
 	@echo "zkpool-mesh — make targets:"
@@ -87,6 +87,7 @@ help:
 	@echo "    make status        containers + health + Postgres/Redis counts"
 	@echo "    make logs          tail gateway/merkle/backend/prover logs"
 	@echo "    make verify        on-chain pool + Postgres commitments + roots + API"
+	@echo "    make obs-check     verify Loki, Tempo, Alertmanager, SLO rules & trace_id correlation"
 
 boot:
 	@./scripts/boot.sh

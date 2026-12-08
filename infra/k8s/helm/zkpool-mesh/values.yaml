@@ -72,3 +72,24 @@ ingress:
 
 secrets:
   secretName: zkpool-secrets
+
+observability:
+  enabled: true
+  deploymentEnv: k3s
+  loki:
+    image: grafana/loki:3.3.2
+    port: 3100
+    storage: 2Gi
+  tempo:
+    image: grafana/tempo:2.6.1
+    httpPort: 3200
+    otlpGrpcPort: 4317
+    otlpHttpPort: 4318
+    storage: 2Gi
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    port: 9093
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    port: 9090
+    storage: 2Gi

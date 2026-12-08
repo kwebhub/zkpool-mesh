@@ -1,111 +1,201 @@
 {
-  "annotations": { "list": [] },
-  "editable": true,
-  "fiscalYearStartMonth": 0,
-  "graphTooltip": 1,
-  "id": null,
-  "links": [],
+  "uid": "zkpool-overview",
+  "title": "zkpool-mesh Overview",
+  "tags": [
+    "zkpool",
+    "solana",
+    "observability"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "15s",
   "panels": [
     {
-      "title": "Indexer — deposits / withdrawals",
-      "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
-      "targets": [
-        {
-          "expr": "rate(zkpool_indexer_deposits_total[1m])",
-          "legendFormat": "deposits / sec",
-          "refId": "A"
-        },
-        {
-          "expr": "rate(zkpool_indexer_withdrawals_total[1m])",
-          "legendFormat": "withdrawals / sec",
-          "refId": "B"
-        }
-      ]
-    },
-    {
-      "title": "Indexer lag (seconds)",
-      "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
-      "targets": [
-        {
-          "expr": "zkpool_indexer_lag_seconds",
-          "legendFormat": "lag",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "title": "Tree size (leaves)",
+      "id": 1,
       "type": "stat",
-      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 8 },
+      "title": "Next Leaf Index",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
-          "expr": "zkpool_indexer_tree_size",
+          "expr": "zkpool_tree_next_leaf_index",
           "legendFormat": "leaves",
           "refId": "A"
         }
       ]
     },
     {
-      "title": "Errors (total)",
+      "id": 2,
       "type": "stat",
-      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 8 },
+      "title": "Indexer Consecutive Errors",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
-          "expr": "zkpool_tree_errors_total + zkpool_indexer_errors_total + zkpool_db_errors_total",
+          "expr": "zkpool_indexer_consecutive_errors",
           "legendFormat": "errors",
           "refId": "A"
         }
       ]
     },
     {
-      "title": "Tree add_leaf — p50 / p95 / p99",
-      "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 3,
+      "type": "stat",
+      "title": "Services Up",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, rate(zkpool_tree_add_leaf_duration_seconds_bucket[5m]))",
-          "legendFormat": "p50",
+          "expr": "sum(up{job=~\"zkpool-(backend|prover|merkle|gateway)\"})",
+          "legendFormat": "up",
           "refId": "A"
-        },
-        {
-          "expr": "histogram_quantile(0.95, rate(zkpool_tree_add_leaf_duration_seconds_bucket[5m]))",
-          "legendFormat": "p95",
-          "refId": "B"
-        },
-        {
-          "expr": "histogram_quantile(0.99, rate(zkpool_tree_add_leaf_duration_seconds_bucket[5m]))",
-          "legendFormat": "p99",
-          "refId": "C"
         }
       ]
     },
     {
-      "title": "Tree hash_2 — p50 / p95",
-      "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "id": 4,
+      "type": "stat",
+      "title": "Groth16 Proofs Generated",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, rate(zkpool_tree_hash_duration_seconds_bucket[5m]))",
-          "legendFormat": "p50",
+          "expr": "sum(prover_requests_total{status=\"200\"})",
+          "legendFormat": "proofs",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "API Gateway Request Rate by Upstream",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (service, status) (rate(gateway_requests_total[1m]))",
+          "legendFormat": "{{service}} ({{status}})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "p95 Latency by Service (seconds)",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(gateway_http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "gateway -> {{service}}",
           "refId": "A"
         },
         {
-          "expr": "histogram_quantile(0.95, rate(zkpool_tree_hash_duration_seconds_bucket[5m]))",
-          "legendFormat": "p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(prover_proof_duration_seconds_bucket[5m])))",
+          "legendFormat": "prover /prove",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Indexer Events Processed Rate",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "rate(zkpool_indexer_events_total[1m])",
+          "legendFormat": "{{kind}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Merkle Tree Hash & Prover Latency (p95)",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(zkpool_tree_hash_duration_seconds_bucket[5m])))",
+          "legendFormat": "backend poseidon2 p95",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(merkle_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "merkle service p95",
           "refId": "B"
         }
       ]
     }
-  ],
-  "refresh": "5s",
-  "schemaVersion": 39,
-  "tags": ["zkpool", "solana", "zk"],
-  "templating": { "list": [] },
-  "time": { "from": "now-15m", "to": "now" },
-  "timezone": "browser",
-  "title": "zkpool-solana — backend",
-  "uid": "zkpool-backend",
-  "version": 1
+  ]
 }

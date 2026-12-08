@@ -19,4 +19,5 @@ pub mod indexer;
 pub mod logging;
 pub mod metrics;
 pub mod rate_limit;
+pub mod telemetry;
 pub mod tree;

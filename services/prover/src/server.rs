@@ -2,20 +2,16 @@
 //!
 //! ## Endpoints
 //!
-//! - `GET  /health` → `{status: "ok"}`
-//! - `POST /prove`  → body `WitnessInputs`, response `{proof: hex, public_witness: hex}`
-//!
-//! ## Hex encoding
-//!
-//! Request: hex fields may be bare or `0x`-prefixed (witness.rs normalizes).
-//! Response: `proof` and `public_witness` are bare hex (matches backend
-//! convention — `tree.rs` and the eventual `/api/withdraw` pipeline).
+//! - `GET  /health`  → `{status: "ok"}`
+//! - `GET  /metrics` → Prometheus metrics
+//! - `POST /prove`   → body `WitnessInputs`, response `{proof: hex, public_witness: hex}`
 
 use std::sync::Arc;
 
 use axum::{
     extract::State,
     http::StatusCode,
+    middleware,
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
@@ -25,6 +21,7 @@ use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::prover::{ProofResult, Prover};
+use crate::telemetry;
 use crate::witness::WitnessInputs;
 
 /// Shared state for handlers.
@@ -36,7 +33,9 @@ pub struct AppState {
 pub fn build_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
+        .route("/metrics", get(metrics_endpoint))
         .route("/prove", post(prove))
+        .layer(middleware::from_fn(telemetry::trace_middleware))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
@@ -49,6 +48,14 @@ struct HealthResponse {
 
 async fn health() -> Json<HealthResponse> {
     Json(HealthResponse { status: "ok" })
+}
+
+async fn metrics_endpoint() -> impl IntoResponse {
+    (
+        StatusCode::OK,
+        [("Content-Type", "text/plain; version=0.0.4")],
+        telemetry::render_metrics(),
+    )
 }
 
 #[derive(Serialize)]

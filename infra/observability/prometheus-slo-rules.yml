@@ -1,0 +1,91 @@
+groups:
+  - name: zkpool-slo-recording
+    interval: 15s
+    rules:
+      # ------------------------------------------------------------------
+      # SLO 1: API Gateway Availability (Target: 99.9%, Error Budget: 0.001)
+      # ------------------------------------------------------------------
+      - record: zkpool:slo_api_availability:sli_ratio5m
+        expr: |
+          1 - (
+            sum(rate(gateway_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(gateway_requests_total[5m])), 1e-9)
+          )
+
+      - record: zkpool:slo_api_availability:error_ratio5m
+        expr: |
+          sum(rate(gateway_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(gateway_requests_total[5m])), 1e-9)
+
+      - record: zkpool:slo_api_availability:error_ratio1h
+        expr: |
+          sum(rate(gateway_requests_total{status=~"5.."}[1h]))
+          /
+          clamp_min(sum(rate(gateway_requests_total[1h])), 1e-9)
+
+      - record: zkpool:slo_api_availability:error_ratio6h
+        expr: |
+          sum(rate(gateway_requests_total{status=~"5.."}[6h]))
+          /
+          clamp_min(sum(rate(gateway_requests_total[6h])), 1e-9)
+
+      - record: zkpool:slo_api_availability:burn_rate5m
+        expr: zkpool:slo_api_availability:error_ratio5m / 0.001
+
+      - record: zkpool:slo_api_availability:burn_rate1h
+        expr: zkpool:slo_api_availability:error_ratio1h / 0.001
+
+      - record: zkpool:slo_api_availability:burn_rate6h
+        expr: zkpool:slo_api_availability:error_ratio6h / 0.001
+
+      # ------------------------------------------------------------------
+      # SLO 2: API Read Latency <= 250ms (Target: 99.0%, Error Budget: 0.01)
+      # ------------------------------------------------------------------
+      - record: zkpool:slo_api_read_latency:sli_ratio5m
+        expr: |
+          sum(rate(gateway_http_request_duration_seconds_bucket{service="backend",method="GET",le="0.25"}[5m]))
+          /
+          clamp_min(sum(rate(gateway_http_request_duration_seconds_count{service="backend",method="GET"}[5m])), 1e-9)
+
+      - record: zkpool:slo_api_read_latency:error_ratio5m
+        expr: 1 - zkpool:slo_api_read_latency:sli_ratio5m
+
+      - record: zkpool:slo_api_read_latency:error_ratio1h
+        expr: |
+          1 - (
+            sum(rate(gateway_http_request_duration_seconds_bucket{service="backend",method="GET",le="0.25"}[1h]))
+            /
+            clamp_min(sum(rate(gateway_http_request_duration_seconds_count{service="backend",method="GET"}[1h])), 1e-9)
+          )
+
+      - record: zkpool:slo_api_read_latency:burn_rate1h
+        expr: zkpool:slo_api_read_latency:error_ratio1h / 0.01
+
+      # ------------------------------------------------------------------
+      # SLO 3: Groth16 Prover Latency <= 15s (Target: 99.0%, Error Budget: 0.01)
+      # ------------------------------------------------------------------
+      - record: zkpool:slo_prover_latency:sli_ratio5m
+        expr: |
+          sum(rate(prover_proof_duration_seconds_bucket{le="15"}[5m]))
+          /
+          clamp_min(sum(rate(prover_proof_duration_seconds_count[5m])), 1e-9)
+
+      - record: zkpool:slo_prover_latency:p95_seconds
+        expr: |
+          histogram_quantile(0.95, sum(rate(prover_proof_duration_seconds_bucket[5m])) by (le))
+
+      # ------------------------------------------------------------------
+      # SLO 4: Indexer Health & Freshness (Target: 99.5%, Error Budget: 0.005)
+      # ------------------------------------------------------------------
+      - record: zkpool:slo_indexer_freshness:sli_ratio5m
+        expr: |
+          avg_over_time((zkpool_indexer_consecutive_errors == bool 0)[5m:15s])
+
+      - record: zkpool:slo_indexer_freshness:error_ratio1h
+        expr: |
+          1 - avg_over_time((zkpool_indexer_consecutive_errors == bool 0)[1h:15s])
+
+      - record: zkpool:slo_indexer_freshness:burn_rate1h
+        expr: zkpool:slo_indexer_freshness:error_ratio1h / 0.005

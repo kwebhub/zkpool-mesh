@@ -1,0 +1,259 @@
+{{- if .Values.observability.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loki
+  labels:
+    app: loki
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loki
+      {{- include "zkpool-mesh.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: loki
+        {{- include "zkpool-mesh.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: loki
+          image: {{ .Values.observability.loki.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args: ["-config.file=/etc/loki/local-config.yaml"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.observability.loki.port }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki/local-config.yaml
+              subPath: loki-config.yaml
+              readOnly: true
+            - name: data
+              mountPath: /loki
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: config
+          configMap: { name: zkpool-observability-config }
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  labels:
+    app: loki
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: loki
+    {{- include "zkpool-mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.observability.loki.port }}
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tempo
+  labels:
+    app: tempo
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tempo
+      {{- include "zkpool-mesh.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: tempo
+        {{- include "zkpool-mesh.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: tempo
+          image: {{ .Values.observability.tempo.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args: ["-config.file=/etc/tempo/tempo.yaml"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.observability.tempo.httpPort }}
+            - name: otlp-grpc
+              containerPort: {{ .Values.observability.tempo.otlpGrpcPort }}
+            - name: otlp-http
+              containerPort: {{ .Values.observability.tempo.otlpHttpPort }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/tempo/tempo.yaml
+              subPath: tempo-config.yaml
+              readOnly: true
+            - name: data
+              mountPath: /var/tempo
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: config
+          configMap: { name: zkpool-observability-config }
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tempo
+  labels:
+    app: tempo
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: tempo
+    {{- include "zkpool-mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.observability.tempo.httpPort }}
+      targetPort: http
+    - name: otlp-grpc
+      port: {{ .Values.observability.tempo.otlpGrpcPort }}
+      targetPort: otlp-grpc
+    - name: otlp-http
+      port: {{ .Values.observability.tempo.otlpHttpPort }}
+      targetPort: otlp-http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  labels:
+    app: alertmanager
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alertmanager
+      {{- include "zkpool-mesh.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: alertmanager
+        {{- include "zkpool-mesh.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: alertmanager
+          image: {{ .Values.observability.alertmanager.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.observability.alertmanager.port }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alertmanager/alertmanager.yml
+              subPath: alertmanager.yml
+              readOnly: true
+            - name: data
+              mountPath: /alertmanager
+          readinessProbe:
+            httpGet: { path: /-/ready, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: config
+          configMap: { name: zkpool-observability-config }
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+  labels:
+    app: alertmanager
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: alertmanager
+    {{- include "zkpool-mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.observability.alertmanager.port }}
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  labels:
+    app: prometheus
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+      {{- include "zkpool-mesh.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: prometheus
+        {{- include "zkpool-mesh.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: prometheus
+          image: {{ .Values.observability.prometheus.image | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.observability.prometheus.port }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus/prometheus.yml
+              subPath: prometheus.yml
+              readOnly: true
+            - name: config
+              mountPath: /etc/prometheus/rules/slo-rules.yml
+              subPath: slo-rules.yml
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+          readinessProbe:
+            httpGet: { path: /-/ready, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: config
+          configMap: { name: zkpool-observability-config }
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  labels:
+    app: prometheus
+    {{- include "zkpool-mesh.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus
+    {{- include "zkpool-mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.observability.prometheus.port }}
+      targetPort: http
+{{- end }}

@@ -1,0 +1,57 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: docker-containers
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+        filters:
+          - name: name
+            values: ["zkpool-.*"]
+    relabel_configs:
+      - source_labels: ["__meta_docker_container_name"]
+        regex: "/(.*)"
+        target_label: "container"
+      - source_labels:
+          ["__meta_docker_container_label_com_docker_compose_service"]
+        target_label: "compose_service"
+      - source_labels:
+          ["__meta_docker_container_label_com_docker_compose_project"]
+        target_label: "compose_project"
+    pipeline_stages:
+      - docker: {}
+      - json:
+          expressions:
+            level: level
+            service: service
+            request_id: request_id
+            trace_id: trace_id
+            span_id: span_id
+            span_trace_id: span.trace_id
+            span_request_id: span.request_id
+            span_service: span.service
+      - template:
+          source: resolved_trace_id
+          template: "{{ if .trace_id }}{{ .trace_id }}{{ else }}{{ .span_trace_id }}{{ end }}"
+      - template:
+          source: resolved_request_id
+          template: "{{ if .request_id }}{{ .request_id }}{{ else }}{{ .span_request_id }}{{ end }}"
+      - template:
+          source: resolved_service
+          template: "{{ if .service }}{{ .service }}{{ else if .span_service }}{{ .span_service }}{{ else }}{{ .compose_service }}{{ end }}"
+      - labels:
+          level:
+          resolved_service:
+      - structured_metadata:
+          trace_id: resolved_trace_id
+          request_id: resolved_request_id
+          span_id: span_id

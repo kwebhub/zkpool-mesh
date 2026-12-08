@@ -49,6 +49,12 @@ pub fn init_metrics() -> anyhow::Result<()> {
         .set_buckets_for_metric(
             Matcher::Full("zkpool_tree_hash_duration_seconds".into()),
             &[0.0001, 0.001, 0.01, 0.1, 1.0, 5.0, 30.0],
+        )?
+        .set_buckets_for_metric(
+            Matcher::Full("zkpool_http_request_duration_seconds".into()),
+            &[
+                0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 15.0, 30.0, 65.0,
+            ],
         )?;
 
     let handle = builder.install_recorder()?;
@@ -132,6 +138,25 @@ pub fn record_add_leaf_duration(seconds: f64) {
 /// Record a Poseidon2 hash duration (seconds).
 pub fn record_hash_duration(seconds: f64) {
     metrics::histogram!("zkpool_tree_hash_duration_seconds").record(seconds);
+}
+
+/// Record an HTTP request metric (method, path, status, duration in seconds).
+pub fn record_http_request(method: &str, path: &str, status: u16, duration_secs: f64) {
+    let status_str = status.to_string();
+    metrics::counter!(
+        "zkpool_http_requests_total",
+        "method" => method.to_string(),
+        "path" => path.to_string(),
+        "status" => status_str.clone()
+    )
+    .increment(1);
+    metrics::histogram!(
+        "zkpool_http_request_duration_seconds",
+        "method" => method.to_string(),
+        "path" => path.to_string(),
+        "status" => status_str
+    )
+    .record(duration_secs);
 }
 
 #[cfg(test)]

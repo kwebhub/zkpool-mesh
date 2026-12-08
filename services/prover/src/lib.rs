@@ -5,4 +5,5 @@
 pub mod config;
 pub mod prover;
 pub mod server;
+pub mod telemetry;
 pub mod witness;

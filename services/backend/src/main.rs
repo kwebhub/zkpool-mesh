@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use axum::{
-    extract::{Query, State},
+    extract::{Extension, Query, State},
     http::StatusCode,
     middleware,
     response::IntoResponse,
@@ -26,6 +26,7 @@ use zkpool_backend::indexer::Indexer;
 use zkpool_backend::logging;
 use zkpool_backend::metrics;
 use zkpool_backend::rate_limit::{self, RateLimiter};
+use zkpool_backend::telemetry::{self, TraceContext};
 use zkpool_backend::tree::{MerkleClient, MerkleTree};
 
 /// Shared application state.
@@ -112,6 +113,7 @@ async fn main() -> Result<()> {
         .route("/metrics", get(metrics_endpoint))
         .merge(read_routes)
         .merge(withdraw_routes)
+        .layer(middleware::from_fn(telemetry::trace_middleware))
         .with_state(state);
 
     let addr = format!("0.0.0.0:{}", config.port);
@@ -280,6 +282,7 @@ const MAX_LEAVES: u64 = 1 << 20;
 
 async fn get_proof(
     State(state): State<AppState>,
+    Extension(trace_ctx): Extension<TraceContext>,
     Query(q): Query<ProofQuery>,
 ) -> impl IntoResponse {
     let pool = q
@@ -331,8 +334,7 @@ async fn get_proof(
             .into_response();
     }
 
-    let mut commitments: Vec<String> =
-        vec!["0".repeat(64); (max_leaf_index + 1) as usize];
+    let mut commitments: Vec<String> = vec!["0".repeat(64); (max_leaf_index + 1) as usize];
     for c in &rows {
         commitments[c.leaf_index as usize] = hex::encode(&c.commitment);
     }
@@ -343,7 +345,14 @@ async fn get_proof(
         "leaf_index": q.leaf_index,
     });
 
-    let resp = reqwest::Client::new().post(&url).json(&body).send().await;
+    let child_ctx = trace_ctx.child();
+    let resp = reqwest::Client::new()
+        .post(&url)
+        .header("X-Request-Id", &child_ctx.request_id)
+        .header("traceparent", child_ctx.traceparent())
+        .json(&body)
+        .send()
+        .await;
 
     let resp = match resp {
         Ok(r) => r,
@@ -418,6 +427,7 @@ fn is_hex64(s: &str) -> bool {
 /// what the backend indexer will compute after the event.
 async fn post_root_preview(
     State(state): State<AppState>,
+    Extension(trace_ctx): Extension<TraceContext>,
     Json(req): Json<RootPreviewRequest>,
 ) -> impl IntoResponse {
     // Validate shape and size before forwarding.
@@ -449,7 +459,14 @@ async fn post_root_preview(
     let url = format!("{}/root", state.config.merkle_url);
     let body = json!({ "commitments": req.commitments });
 
-    let resp = reqwest::Client::new().post(&url).json(&body).send().await;
+    let child_ctx = trace_ctx.child();
+    let resp = reqwest::Client::new()
+        .post(&url)
+        .header("X-Request-Id", &child_ctx.request_id)
+        .header("traceparent", child_ctx.traceparent())
+        .json(&body)
+        .send()
+        .await;
 
     let resp = match resp {
         Ok(r) => r,
@@ -511,6 +528,7 @@ async fn metrics_endpoint() -> impl IntoResponse {
 /// format for the frontend stays unchanged.
 async fn post_withdraw(
     State(state): State<AppState>,
+    Extension(trace_ctx): Extension<TraceContext>,
     Json(req): Json<WithdrawRequest>,
 ) -> impl IntoResponse {
     if let Err(e) = req.validate() {
@@ -519,7 +537,14 @@ async fn post_withdraw(
 
     let url = format!("{}/prove", state.config.prover_url);
 
-    let resp = reqwest::Client::new().post(&url).json(&req).send().await;
+    let child_ctx = trace_ctx.child();
+    let resp = reqwest::Client::new()
+        .post(&url)
+        .header("X-Request-Id", &child_ctx.request_id)
+        .header("traceparent", child_ctx.traceparent())
+        .json(&req)
+        .send()
+        .await;
 
     let resp = match resp {
         Ok(r) => r,
@@ -570,11 +595,7 @@ async fn post_withdraw(
         }
     } else if status.is_client_error() {
         let body: String = resp.text().await.unwrap_or_default();
-        tracing::warn!(
-            "prover 4xx: status={}, body={}",
-            status.as_u16(),
-            body
-        );
+        tracing::warn!("prover 4xx: status={}, body={}", status.as_u16(), body);
         (
             StatusCode::BAD_REQUEST,
             Json(json!({

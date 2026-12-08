@@ -1,0 +1,106 @@
+groups:
+  - name: zkpool-slo-alerts
+    rules:
+      # Multi-window Multi-burn-rate (1h + 5m, burn rate > 14.4x -> 2% budget consumed in 1h)
+      - alert: ZkpoolApiAvailabilityBurnRateCritical
+        expr: |
+          zkpool:slo_api_availability:burn_rate1h > 14.4
+          and
+          zkpool:slo_api_availability:burn_rate5m > 14.4
+        for: 2m
+        labels:
+          severity: critical
+          service: gateway
+          slo: api_availability
+        annotations:
+          summary: "Critical error budget burn rate on API Gateway (SLO 99.9%)"
+          description: '1h burn rate is {{ printf "%.2f" $value }}x (threshold 14.4x). 30d error budget will exhaust in < 50 hours.'
+
+      # Slow burn alert (6h + 30m/1h, burn rate > 6x -> 5% budget consumed in 6h)
+      - alert: ZkpoolApiAvailabilityBurnRateWarning
+        expr: |
+          zkpool:slo_api_availability:burn_rate6h > 6
+          and
+          zkpool:slo_api_availability:burn_rate1h > 6
+        for: 15m
+        labels:
+          severity: warning
+          service: gateway
+          slo: api_availability
+        annotations:
+          summary: "Elevated error budget burn rate on API Gateway (SLO 99.9%)"
+          description: '6h burn rate is {{ printf "%.2f" $value }}x (threshold 6.0x).'
+
+      - alert: ZkpoolApiReadLatencySloBreach
+        expr: zkpool:slo_api_read_latency:burn_rate1h > 6
+        for: 10m
+        labels:
+          severity: warning
+          service: backend
+          slo: api_read_latency
+        annotations:
+          summary: "API read latency SLO (p99 <= 250ms) burning error budget fast"
+          description: '1h latency burn rate is {{ printf "%.2f" $value }}x.'
+
+      - alert: ZkpoolProverLatencySloBreach
+        expr: zkpool:slo_prover_latency:p95_seconds > 15
+        for: 5m
+        labels:
+          severity: warning
+          service: prover
+          slo: prover_latency
+        annotations:
+          summary: "Groth16 prover p95 latency exceeded 15s SLO"
+          description: 'Prover p95 duration is {{ printf "%.2f" $value }}s.'
+
+      - alert: ZkpoolIndexerFreshnessSloBreach
+        expr: zkpool:slo_indexer_freshness:burn_rate1h > 6
+        for: 5m
+        labels:
+          severity: critical
+          service: backend
+          slo: indexer_freshness
+        annotations:
+          summary: "Solana event indexer freshness SLO (99.5%) degraded"
+          description: "Indexer consecutive error rate exceeded 6x burn rate over 1h."
+
+  - name: zkpool-infrastructure-alerts
+    rules:
+      - alert: ZkpoolServiceDown
+        expr: up{job=~"zkpool-.*"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target {{ $labels.job }} ({{ $labels.instance }}) is down"
+          description: "Prometheus cannot scrape {{ $labels.job }} for more than 1 minute."
+
+      - alert: ZkpoolIndexerConsecutiveErrors
+        expr: zkpool_indexer_consecutive_errors >= 3
+        for: 2m
+        labels:
+          severity: critical
+          service: backend
+        annotations:
+          summary: "Solana indexer consecutive RPC/DB errors >= 3"
+          description: "Indexer has failed {{ $value }} consecutive polling cycles."
+
+      - alert: ZkpoolDatabaseErrorsDetected
+        expr: increase(zkpool_db_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: backend
+        annotations:
+          summary: "PostgreSQL query errors detected in zkpool-backend"
+          description: "{{ $value }} database errors occurred in the last 5 minutes."
+
+      - alert: ZkpoolProverFailures
+        expr: increase(prover_requests_total{status="500"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: prover
+        annotations:
+          summary: "Groth16 proof generation failures detected"
+          description: "{{ $value }} failed /prove requests in the last 5 minutes."

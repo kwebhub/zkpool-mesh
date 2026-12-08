@@ -31,9 +31,9 @@ mesh:
 services:
 	@echo "==> [stack] restart merkle/backend/prover/gateway"
 	@docker restart zkpool-merkle zkpool-mesh >/dev/null
-	@docker exec -d zkpool-merkle bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; cd /home/i/services/merkle && node src/server.js > /tmp/merkle.log 2>&1' || true
-	@docker exec -d zkpool-mesh bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; cd /home/i/services/prover && ./target/release/zkpool-prover > /tmp/prover.log 2>&1' || true
-	@docker exec -d zkpool-mesh bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; cd /home/i/services/backend && ./target/release/zkpool-backend > /tmp/backend.log 2>&1' || true
+	@docker exec -d zkpool-merkle bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; export OTEL_EXPORTER_OTLP_ENDPOINT=$${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318}; cd /home/i/services/merkle && node src/server.js 2>&1 | tee /tmp/merkle.log > /proc/1/fd/1' || true
+	@docker exec -d zkpool-mesh bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; export LOG_FORMAT=json OTEL_EXPORTER_OTLP_ENDPOINT=$${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318}; cd /home/i/services/prover && ./target/release/zkpool-prover 2>&1 | tee /tmp/prover.log > /proc/1/fd/1' || true
+	@docker exec -d zkpool-mesh bash -c 'set -a; [ -f /home/i/.env ] && . /home/i/.env; set +a; export LOG_FORMAT=json OTEL_EXPORTER_OTLP_ENDPOINT=$${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318}; cd /home/i/services/backend && ./target/release/zkpool-backend 2>&1 | tee /tmp/backend.log > /proc/1/fd/1' || true
 	@$(COMPOSE) up -d gateway >/dev/null
 	@sleep 5
 	@for entry in "$${PORT:-4001} /api/health" "$${PROVER_PORT:-4002} /health" "$${MERKLE_PORT:-4003} /health" "$${GATEWAY_PORT:-4000} /health"; do \

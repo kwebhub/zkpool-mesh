@@ -2,7 +2,7 @@
 
 > **Demo / educational project.** Not production software. Solana Devnet only.
 > ZK pool for SOL transfers with microservices, K3s, and DevSecOps — a reference
-> implementation for [zkpool-tutorial](https://kwebhub.github.io/).
+> implementation for [zkpool-tutorial](https://github.io).
 
 A private pool for SOL transfers on Solana using ZK proofs (Groth16 on BN254).
 A user deposits SOL into a shared vault, receives a deposit note, and later
@@ -47,9 +47,12 @@ withdrawal.
 │  postgres    │ │  redis       │
 └──────────────┘ └──────────────┘
 ┌──────────────────────────────────────────────────────────────────┐
-│ MONITORING                                                       │
-│ • Prometheus :9090   zkpool-prometheus                           │
-│ • Grafana    :3000   zkpool-grafana (admin/admin)                │
+│ MONITORING & OBSERVABILITY (Metrics, Logs, Traces, SLO, Alerts)  │
+│ • Prometheus   :9090   zkpool-prometheus (+ SLO recording rules) │
+│ • Alertmanager :9093   zkpool-alertmanager (multi-burn-rate)     │
+│ • Loki         :3100   zkpool-loki + zkpool-promtail             │
+│ • Tempo        :3200   zkpool-tempo (OTLP :4317/:4318, W3C trace)│
+│ • Grafana      :3000   zkpool-grafana (Overview & SLO dashboards)│
 └──────────────────────────────────────────────────────────────────┘
 ┌──────────────────────────────────────────────────────────────────┐
 │ SOLANA (local validator)                                         │
@@ -123,7 +126,7 @@ make boot
 # 3. Build images
 make build-images
 
-# 4. Start infra (postgres, redis, validator, monitoring)
+# 4. Start infra (postgres, redis, validator, observability stack)
 make up
 
 # 5. Apply DB migrations
@@ -142,12 +145,13 @@ make e2e
 ### Daily use
 
 ```bash
-make up       # start infra + services
-make status   # containers + health + Postgres/Redis counts
-make logs     # tail gateway/merkle/prover/backend/frontend logs
-make down     # stop all
-make reset    # clean re-deploy of contracts & DB state on running stack
-make wipe     # remove containers, volumes, images (cache/ preserved)
+make up        # start infra + services
+make status    # containers + health + Postgres/Redis counts
+make logs      # tail gateway/merkle/prover/backend/frontend logs
+make obs-check # verify Loki, Tempo, Alertmanager, SLO rules & trace_id correlation
+make down      # stop all
+make reset     # clean re-deploy of contracts & DB state on running stack
+make wipe      # remove containers, volumes, images (cache/ preserved)
 ```
 
 ### Full cycle & tests
@@ -162,7 +166,7 @@ make test-web        # Playwright E2E frontend tests
 
 Logs are saved to /tmp/e2e-deposit.log, /tmp/e2e-withdraw.log, /tmp/e2e-split.log.
 
-### Infrastructure as Code (OCI ARM + K3s)
+## Infrastructure as Code (OCI ARM + K3s)
 
 ```bash
 make iac-build           # build zkpool-iac and zkpool-k3s-node images
@@ -173,7 +177,7 @@ make iac-verify          # verify K3s node, system pods & .secrets/k3s.yaml
 make iac-node-down       # remove local K3s test node
 ```
 
-### Kubernetes Deployment (Helm + Ingress + Sealed Secrets)
+## Kubernetes Deployment (Helm + Ingress + Sealed Secrets)
 
 ```bash
 make k8s-lint         # helm lint --strict & template render check
@@ -185,7 +189,7 @@ make k8s-verify       # verify pods, services, Ingress & SealedSecret routes
 make k8s-down         # uninstall Helm release
 ```
 
-### DevSecOps & GitOps (CodeQL, Trivy, Gitleaks, Syft, Cosign, Argo CD)
+## DevSecOps & GitOps (CodeQL, Trivy, Gitleaks, Syft, Cosign, Argo CD)
 
 ```sh
 make sec-secrets      # Gitleaks secret scan across working tree and Git history
@@ -225,8 +229,9 @@ zkpool-mesh/
 │   ├── k8s/          Helm chart (zkpool-mesh), Argo CD manifests, Ingress, Sealed Secrets & k8s.env
 │   ├── docker/       Dockerfiles & Nginx templates
 │   ├── mk/           Modular Makefiles (infra, chain, stack, test, diag, iac, k8s, sec)
-│   ├── grafana/      Grafana dashboards & provisioning
-│   ├── prometheus.yml Prometheus scrape targets
+│   ├── grafana/      Grafana dashboards (Overview & SLO) & provisioning
+│   ├── observability/ Loki, Promtail, Tempo, Alertmanager & Prometheus SLO rules
+│   ├── prometheus.yml Prometheus scrape targets & rule references
 │   └── compose.yml   Local Docker Compose stack
 ├── cache/            gitignored, filled by boot.sh (not removed by make wipe)
 ├── solana/           gitignored, wallet + CLI config
@@ -263,6 +268,7 @@ zkpool-mesh/
 | `redeploy` | Full cycle |
 | `wipe` | Remove containers/volumes/images (`cache/` preserved) |
 | `status` / `logs` / `verify` | Diagnostics |
+| `obs-check` | Verify Loki, Tempo, Alertmanager, SLO rules & `trace_id` correlation |
 | `test-contracts` | Run API Gateway contract & Merkle integration tests |
 | `test-web` | Run Playwright E2E frontend tests |
 | `iac-build` | Build `zkpool-iac` and `zkpool-k3s-node` images |

@@ -36,3 +36,5 @@ data:
   SUNSPOT_TIMEOUT_SECS: {{ .Values.prover.sunspotTimeoutSecs | quote }}
   POSTGRES_USER: {{ .Values.postgres.user | quote }}
   POSTGRES_DB: {{ .Values.postgres.database | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ if .Values.observability.enabled }}{{ printf "http://tempo:%v" .Values.observability.tempo.otlpHttpPort | quote }}{{ else }}""{{ end }}
+  DEPLOYMENT_ENV: {{ .Values.observability.deploymentEnv | quote }}

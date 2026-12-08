@@ -51,3 +51,20 @@ logs:
 	@echo "==> merkle";  docker logs --tail 20 zkpool-merkle 2>/dev/null || true
 	@echo "==> backend"; docker exec zkpool-mesh bash -lc 'tail -20 /tmp/backend.log 2>/dev/null' || true
 	@echo "==> prover";  docker exec zkpool-mesh bash -lc 'tail -20 /tmp/prover.log 2>/dev/null' || true
+
+obs-check:
+	@echo "==> [obs] endpoints health"
+	@for entry in "9090 /-/ready" "9093 /-/ready" "3100 /ready" "3200 /ready" "3000 /api/health"; do \
+	  p=$${entry%% *}; path=$${entry##* }; \
+	  code=$$(curl -s -o /dev/null -w "%{http_code}" -m 3 "http://localhost:$$p$$path" 2>/dev/null); \
+	  echo "   $$p$$path -> $$code"; \
+	done
+	@echo "==> [obs] prometheus targets"
+	@curl -s -m 3 "http://localhost:9090/api/v1/targets" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('  ', t['labels'].get('job'), '->', t['health']) for t in d['data']['activeTargets']]" 2>/dev/null || echo "   (prometheus not reachable)"
+	@echo "==> [obs] prometheus SLO recording rules"
+	@curl -s -m 3 "http://localhost:9090/api/v1/rules" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('  ', g['name'], 'rules=', len(g['rules'])) for g in d['data']['groups'] if 'zkpool' in g['name']]" 2>/dev/null || echo "   (rules not reachable)"
+	@echo "==> [obs] e2e trace correlation (gateway -> backend -> Tempo/Loki)"
+	@TID=$$(python3 -c "import uuid; print(uuid.uuid4().hex)"); \
+	  SID=$$(python3 -c "import uuid; print(uuid.uuid4().hex[:16])"); \
+	  curl -s -i -H "traceparent: 00-$$TID-$$SID-01" "http://localhost:$${GATEWAY_PORT:-4000}/api/root" | head -n 6; \
+	  echo "   trace_id=$$TID"

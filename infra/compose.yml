@@ -72,6 +72,10 @@ services:
     stdin_open: true
     tty: true
     working_dir: /home/i
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:-local}
     volumes:
       - ../onchain:/home/i/onchain
       - ../circuits:/home/i/circuits
@@ -102,6 +106,9 @@ services:
     stdin_open: true
     tty: true
     working_dir: /home/i/services/merkle
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318}
+      DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:-local}
     volumes:
       - ../services/merkle:/home/i/services/merkle
       - ../circuits:/home/i/circuits:ro
@@ -121,6 +128,9 @@ services:
     working_dir: /home/i/services/gateway
     env_file:
       - ../.env
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318}
+      DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:-local}
     volumes:
       - ../services/gateway:/home/i/services/gateway
       - ../.env:/home/i/.env:ro
@@ -146,6 +156,78 @@ services:
       - gateway
     restart: unless-stopped
 
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: zkpool-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./observability/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - zkpool-loki-data:/loki
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:3100/ready | grep -q ready || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    container_name: zkpool-promtail
+    volumes:
+      - ./observability/promtail-config.yaml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: ["-config.file=/etc/promtail/config.yml"]
+    depends_on:
+      loki:
+        condition: service_healthy
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    container_name: zkpool-tempo
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - ./observability/tempo-config.yaml:/etc/tempo/tempo.yaml:ro
+      - zkpool-tempo-data:/var/tempo
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:3200/ready | grep -q ready || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: zkpool-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - zkpool-alertmanager-data:/alertmanager
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9093/-/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v2.55.0
     container_name: zkpool-prometheus
@@ -153,15 +235,19 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus-slo-rules.yml:/etc/prometheus/rules/prometheus-slo-rules.yml:ro
+      - ./observability/prometheus-alerts.yml:/etc/prometheus/rules/prometheus-alerts.yml:ro
       - zkpool-prometheus-data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=7d"
+      - "--web.enable-remote-write-receiver"
     depends_on:
       - mesh
       - merkle
       - gateway
+      - alertmanager
     restart: unless-stopped
 
   grafana:
@@ -175,9 +261,11 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - zkpool-grafana-data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - prometheus
+      - loki
+      - tempo
     restart: unless-stopped
 
 volumes:
@@ -185,4 +273,7 @@ volumes:
   zkpool-redis-data:
   zkpool-prometheus-data:
   zkpool-grafana-data:
+  zkpool-loki-data:
+  zkpool-tempo-data:
+  zkpool-alertmanager-data:
   zkpool-validator-ledger:
